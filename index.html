@@ -1,0 +1,2356 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Motor de Decisión PP — Interbank</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+/* ══════════════════════════════════════════════
+   DESIGN TOKENS — LIGHT / WHITE THEME
+══════════════════════════════════════════════ */
+:root{
+  /* palette */
+  --navy:#003566;
+  --blue:#0057E5;
+  --blue-soft:#1a6fff;
+  --blue-dim:rgba(0,87,229,.08);
+  --teal:#007a8a;
+  --teal-bright:#00b4c8;
+  --teal-dim:rgba(0,122,138,.08);
+  --green:#00875a;
+  --green-bright:#00b87a;
+  --green-dim:rgba(0,135,90,.08);
+  --red:#c0392b;
+  --red-dim:rgba(192,57,43,.07);
+  --amber:#c47600;
+  --amber-dim:rgba(196,118,0,.08);
+  --purple:#6d28d9;
+  --purple-dim:rgba(109,40,217,.07);
+  --gold:#9a6f00;
+  --white:#ffffff;
+  /* ibk compat aliases */
+  --blue-pale:#ebf3fe;
+  --blue-mid:#bdd5fb;
+  --teal-pale:#e8f7fa;
+  --teal-mid:#bae3ed;
+  --green-pale:#edfaf3;
+  --green-mid:#9fe4c0;
+  --red-pale:#fef0ef;
+  --amber-pale:#fef9ec;
+  --indigo:#4338ca;
+  --indigo-pale:#eef2ff;
+  --purple-pale:#f5f3ff;
+  --ink:var(--text-1);
+  --ink2:var(--text-2);
+  --ink3:var(--text-3);
+  --rule:var(--border-0);
+  /* surfaces */
+  --bg:#f8f9fc;
+  --surf-0:#ffffff;
+  --surf-1:#f1f4f9;
+  --surf-2:#e8ecf3;
+  /* text */
+  --text-1:#0d1b2e;
+  --text-2:#3d4f68;
+  --text-3:#7a8ea8;
+  /* borders */
+  --border-0:#e2e8f0;
+  --border-1:#cdd5e0;
+  --border-2:#b0bccc;
+  /* shadows */
+  --sh-sm:0 1px 4px rgba(13,27,46,.08);
+  --sh-md:0 4px 16px rgba(13,27,46,.10);
+  --sh-lg:0 12px 40px rgba(13,27,46,.13);
+  /* font */
+  --ff:'Inter',system-ui,sans-serif;
+}
+/* ══════════════════════════════════════════════
+   RESET
+══════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;width:100%;overflow:hidden;font-family:var(--ff);background:var(--bg)}
+ul{list-style:none}
+
+/* ══════════════════════════════════════════════
+   DECK & SLIDE
+══════════════════════════════════════════════ */
+.deck{position:relative;width:100vw;height:100vh}
+.slide{
+  position:absolute;inset:0;
+  display:none;flex-direction:column;
+  background:var(--surf-0);
+  opacity:0;
+  transform:translateY(10px);
+  transition:opacity .3s ease,transform .3s ease;
+}
+.slide.active{
+  display:flex;
+  opacity:1;
+  transform:translateY(0);
+}
+
+/* ══════════════════════════════════════════════
+   SLIDE TOP STRIPE
+══════════════════════════════════════════════ */
+.stripe{
+  height:3px;flex-shrink:0;
+  background:linear-gradient(90deg,var(--navy) 0%,var(--blue) 45%,var(--teal-bright) 80%,var(--green-bright) 100%);
+}
+
+/* ══════════════════════════════════════════════
+   SLIDE HEADER
+══════════════════════════════════════════════ */
+.sh{
+  padding:18px 52px 0;
+  flex-shrink:0;
+  display:flex;flex-direction:column;gap:4px;
+}
+.sh-meta{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:6px;
+}
+.sh-section{
+  font-size:9.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--blue);display:flex;align-items:center;gap:8px;
+}
+.sh-section::before{content:'';display:block;width:20px;height:2px;background:var(--blue)}
+.sh-breadcrumb{
+  font-size:9px;color:var(--text-3);letter-spacing:.08em;
+  display:flex;align-items:center;gap:6px;
+}
+.sh-breadcrumb span{color:var(--text-2)}
+.sh h2{
+  font-size:20px;font-weight:700;line-height:1.25;color:var(--text-1);
+  letter-spacing:-.01em;
+}
+.sh h2 em{font-style:normal;color:var(--blue);font-weight:800}
+.sh .insight{
+  margin-top:8px;
+  padding:8px 14px;border-radius:6px;
+  background:linear-gradient(90deg,rgba(0,87,229,.07),rgba(0,87,229,.02));
+  border-left:3px solid var(--blue);
+  font-size:11.5px;color:var(--text-2);line-height:1.5;font-style:italic;
+}
+.sh .insight strong{color:var(--text-1);font-style:normal}
+.sh-divider{
+  margin-top:12px;height:1px;
+  background:linear-gradient(90deg,var(--border-1) 60%,transparent);
+  flex-shrink:0;
+}
+
+/* ══════════════════════════════════════════════
+   SLIDE BODY & FOOTER
+══════════════════════════════════════════════ */
+.body{flex:1;padding:12px 52px;overflow:hidden;display:flex;flex-direction:column}
+.foot{
+  flex-shrink:0;padding:7px 52px;
+  border-top:1px solid var(--border-0);
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--surf-1);
+}
+.foot-left{font-size:9px;color:var(--text-3);letter-spacing:.08em}
+.foot-right{font-size:9px;color:var(--text-3);letter-spacing:.06em}
+
+/* ══════════════════════════════════════════════
+   KEY INSIGHT BOX
+══════════════════════════════════════════════ */
+.key-box{
+  padding:10px 16px;border-radius:8px;
+  background:var(--blue-dim);
+  border:1px solid rgba(0,87,229,.2);
+  font-size:11.5px;color:var(--text-2);line-height:1.5;
+  display:flex;align-items:flex-start;gap:10px;
+  flex-shrink:0;margin-bottom:10px;
+}
+.key-box .kb-label{
+  font-size:9px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--blue);white-space:nowrap;padding-top:1px;
+}
+.key-box strong{color:var(--text-1)}
+
+/* ══════════════════════════════════════════════
+   SECTION LABEL
+══════════════════════════════════════════════ */
+.sec-lbl{
+  font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--text-3);margin-bottom:6px;
+}
+
+/* ══════════════════════════════════════════════
+   CARD SYSTEM
+══════════════════════════════════════════════ */
+.card{
+  background:var(--surf-0);border:1px solid var(--border-0);
+  border-radius:10px;padding:16px 18px;
+  transition:border-color .2s,box-shadow .2s;
+}
+.card:hover{border-color:var(--border-1);box-shadow:var(--sh-sm)}
+.card-blue  {background:var(--blue-dim);border-color:rgba(0,87,229,.18)}
+.card-teal  {background:var(--teal-dim);border-color:rgba(0,122,138,.18)}
+.card-green {background:var(--green-dim);border-color:rgba(0,135,90,.18)}
+.card-red   {background:var(--red-dim);border-color:rgba(192,57,43,.18)}
+.card-amber {background:var(--amber-dim);border-color:rgba(196,118,0,.18)}
+.card-purple{background:var(--purple-dim);border-color:rgba(109,40,217,.18)}
+
+/* ══════════════════════════════════════════════
+   TAGS / PILLS
+══════════════════════════════════════════════ */
+.tag{
+  display:inline-flex;align-items:center;
+  padding:2px 9px;border-radius:4px;
+  font-size:9.5px;font-weight:700;letter-spacing:.06em;
+}
+.t-blue  {background:rgba(0,87,229,.1);color:var(--blue);border:1px solid rgba(0,87,229,.22)}
+.t-teal  {background:rgba(0,122,138,.1);color:var(--teal);border:1px solid rgba(0,122,138,.22)}
+.t-green {background:rgba(0,135,90,.1);color:var(--green);border:1px solid rgba(0,135,90,.22)}
+.t-red   {background:rgba(192,57,43,.1);color:var(--red);border:1px solid rgba(192,57,43,.22)}
+.t-amber {background:rgba(196,118,0,.1);color:var(--amber);border:1px solid rgba(196,118,0,.22)}
+.t-purple{background:rgba(109,40,217,.1);color:var(--purple);border:1px solid rgba(109,40,217,.22)}
+
+/* ══════════════════════════════════════════════
+   DATA TABLE
+══════════════════════════════════════════════ */
+.dtable{width:100%;border-collapse:collapse;font-size:11px}
+.dtable th{
+  font-size:8.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--text-3);padding:6px 8px;border-bottom:1px solid var(--border-1);
+  text-align:left;background:var(--surf-1);
+}
+.dtable td{padding:7px 8px;border-bottom:1px solid var(--border-0);color:var(--text-2);vertical-align:middle}
+.dtable td:first-child{color:var(--text-3);font-weight:500;font-size:10.5px}
+.dtable td strong{color:var(--text-1);font-weight:600}
+.dtable tr:hover td{background:var(--surf-1)}
+
+/* ══════════════════════════════════════════════
+   KPI CARD
+══════════════════════════════════════════════ */
+.kpi-row{display:flex;gap:10px;margin-bottom:12px}
+.kpi{
+  flex:1;padding:12px 14px;border-radius:8px;
+  background:var(--surf-1);
+  border:1px solid var(--border-0);
+}
+.kpi .kv{font-size:22px;font-weight:800;color:var(--navy);line-height:1;margin-bottom:4px;letter-spacing:-.02em}
+.kpi .kl{font-size:8.5px;color:var(--text-3);text-transform:uppercase;letter-spacing:.12em;font-weight:600}
+.kpi .kd{font-size:9.5px;color:var(--green);font-weight:700;margin-top:3px}
+
+/* ══════════════════════════════════════════════
+   PROGRESS BAR + NAV
+══════════════════════════════════════════════ */
+.progress-bar{
+  position:fixed;top:0;left:0;height:2px;
+  background:linear-gradient(90deg,var(--navy),var(--blue),var(--teal-bright));
+  transition:width .4s ease;z-index:300;
+}
+.nav-bar{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:12px;z-index:200;
+  background:rgba(255,255,255,.95);border:1px solid var(--border-1);
+  border-radius:40px;padding:7px 18px;
+  backdrop-filter:blur(16px);
+  box-shadow:var(--sh-md);
+}
+.nav-btn{
+  width:34px;height:34px;border-radius:50%;border:none;cursor:pointer;
+  background:var(--navy);color:#fff;font-size:14px;
+  display:flex;align-items:center;justify-content:center;
+  transition:all .2s;
+}
+.nav-btn:hover{background:var(--blue);transform:scale(1.08)}
+.nav-dots{display:flex;gap:5px;align-items:center}
+.dot{
+  width:5px;height:5px;border-radius:50%;cursor:pointer;
+  background:var(--border-1);transition:all .3s;
+}
+.dot.active{width:18px;border-radius:3px;background:var(--navy)}
+#counter{font-size:10px;color:var(--text-3);letter-spacing:.08em;min-width:34px;text-align:center}
+
+/* ══════════════════════════════════════════════
+   COVER — S0
+══════════════════════════════════════════════ */
+#s0{
+  background:var(--surf-0);
+  justify-content:center;overflow:hidden;
+}
+#s0 .bg-grid{
+  position:absolute;inset:0;
+  background-image:linear-gradient(var(--border-0) 1px,transparent 1px),
+                   linear-gradient(90deg,var(--border-0) 1px,transparent 1px);
+  background-size:48px 48px;pointer-events:none;opacity:.5;
+}
+#s0 .bg-orb1{
+  position:absolute;width:700px;height:700px;border-radius:50%;
+  background:radial-gradient(circle,rgba(0,87,229,.07) 0%,transparent 70%);
+  top:-200px;right:-150px;pointer-events:none;
+}
+#s0 .bg-orb2{
+  position:absolute;width:500px;height:500px;border-radius:50%;
+  background:radial-gradient(circle,rgba(0,180,200,.05) 0%,transparent 70%);
+  bottom:-200px;left:-80px;pointer-events:none;
+}
+#s0 .cover-wrap{
+  position:relative;z-index:1;
+  width:100%;max-width:1100px;margin:0 auto;
+  padding:0 72px;
+  display:grid;grid-template-columns:1fr 320px;gap:48px;align-items:center;
+}
+#s0 .cover-left{display:flex;flex-direction:column;gap:20px}
+#s0 .eyebrow{
+  display:flex;align-items:center;gap:10px;
+  font-size:10px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--teal);
+}
+#s0 .eyebrow::before{content:'';display:block;width:28px;height:2px;background:var(--teal)}
+#s0 h1{
+  font-size:46px;font-weight:800;line-height:1.06;letter-spacing:-.02em;
+  color:var(--text-1);
+}
+#s0 h1 em{
+  font-style:normal;
+  background:linear-gradient(135deg,var(--navy),var(--blue));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+#s0 .sub{font-size:14px;color:var(--text-2);line-height:1.65;max-width:500px}
+#s0 .meta-pills{display:flex;flex-wrap:wrap;gap:8px}
+#s0 .mp{
+  padding:6px 14px;border-radius:6px;font-size:11px;font-weight:500;
+  background:var(--surf-1);border:1px solid var(--border-0);color:var(--text-2);
+}
+#s0 .mp b{color:var(--navy);font-weight:700}
+#s0 .conf-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:5px 12px;border-radius:4px;
+  background:rgba(192,57,43,.08);border:1px solid rgba(192,57,43,.22);
+  font-size:9px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--red);
+  width:fit-content;
+}
+#s0 .cover-right{display:flex;flex-direction:column;gap:10px}
+#s0 .stat-card{
+  padding:14px 16px;border-radius:10px;
+  background:var(--surf-1);border:1px solid var(--border-0);
+  display:flex;flex-direction:column;gap:4px;
+  box-shadow:var(--sh-sm);
+}
+#s0 .stat-card .sv{font-size:24px;font-weight:800;letter-spacing:-.02em;color:var(--navy)}
+#s0 .stat-card .sl{font-size:10px;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;font-weight:600}
+#s0 .stat-card .sd{font-size:10px;font-weight:600;color:var(--green)}
+#s0 .ver-line{position:absolute;right:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,var(--navy),var(--blue),var(--teal-bright),var(--green-bright))}
+#s0 .logo-stamp{
+  position:absolute;bottom:28px;right:64px;z-index:2;
+  font-size:18px;font-weight:800;letter-spacing:.1em;color:var(--text-3);
+}
+
+/* ══════════════════════════════════════════════
+   AGENDA — S1
+══════════════════════════════════════════════ */
+.agenda-wrap{flex:1;display:flex;flex-direction:column;gap:10px}
+.agenda-timeline{
+  display:flex;align-items:flex-start;gap:0;
+  flex:1;
+}
+.agt-step{
+  flex:1;display:flex;flex-direction:column;position:relative;
+}
+.agt-step::after{
+  content:'';position:absolute;top:16px;left:50%;right:-50%;
+  height:1px;background:var(--border-1);z-index:0;
+}
+.agt-step:last-child::after{display:none}
+.agt-num-wrap{display:flex;justify-content:center;margin-bottom:14px;position:relative;z-index:1}
+.agt-num{
+  width:34px;height:34px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:800;
+  border:2px solid var(--border-1);background:var(--surf-0);color:var(--text-3);
+  transition:all .25s;
+}
+.agt-step:nth-child(1) .agt-num{background:var(--blue-dim);border-color:rgba(0,87,229,.4);color:var(--blue)}
+.agt-step:nth-child(2) .agt-num{background:var(--teal-dim);border-color:rgba(0,122,138,.4);color:var(--teal)}
+.agt-step:nth-child(3) .agt-num{background:var(--amber-dim);border-color:rgba(196,118,0,.4);color:var(--amber)}
+.agt-step:nth-child(4) .agt-num{background:var(--green-dim);border-color:rgba(0,135,90,.4);color:var(--green)}
+.agt-card{
+  margin:0 6px;padding:16px 14px;border-radius:10px;
+  background:var(--surf-0);border:1px solid var(--border-0);
+  display:flex;flex-direction:column;gap:8px;flex:1;
+  transition:border-color .2s,transform .2s,box-shadow .2s;cursor:default;
+  box-shadow:var(--sh-sm);
+}
+.agt-card:hover{border-color:var(--border-1);transform:translateY(-2px);box-shadow:var(--sh-md)}
+.agt-card .ac-icon{font-size:22px}
+.agt-card h3{font-size:13px;font-weight:700;line-height:1.3;color:var(--text-1)}
+.agt-card p{font-size:10.5px;color:var(--text-2);line-height:1.55}
+.agt-card .ac-sub{font-size:10px;color:var(--text-3)}
+.agt-step:nth-child(1) .agt-card{border-top:2px solid var(--blue)}
+.agt-step:nth-child(2) .agt-card{border-top:2px solid var(--teal)}
+.agt-step:nth-child(3) .agt-card{border-top:2px solid var(--amber)}
+.agt-step:nth-child(4) .agt-card{border-top:2px solid var(--green)}
+.agt-step:nth-child(1) .agt-card h3{color:var(--blue)}
+.agt-step:nth-child(2) .agt-card h3{color:var(--teal)}
+.agt-step:nth-child(3) .agt-card h3{color:var(--amber)}
+.agt-step:nth-child(4) .agt-card h3{color:var(--green)}
+
+/* ══════════════════════════════════════════════
+   EMPRESA — S2
+══════════════════════════════════════════════ */
+.emp-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:20px;flex:1}
+.emp-left{display:flex;flex-direction:column;gap:10px}
+.emp-right{display:flex;flex-direction:column;gap:12px}
+.mkt-bar-list{display:flex;flex-direction:column;gap:6px}
+.mkt-bar-item{display:flex;align-items:center;gap:10px}
+.mkt-bar-name{width:80px;font-size:10.5px;font-weight:600;color:var(--text-3);flex-shrink:0}
+.mkt-bar-track{flex:1;height:8px;background:var(--surf-2);border-radius:4px;overflow:hidden}
+.mkt-bar-fill{height:100%;border-radius:4px;transition:width 1s ease}
+.mkt-bar-val{width:50px;text-align:right;font-size:10px;font-weight:700;color:var(--text-2);flex-shrink:0}
+.mkt-bar-item.highlight .mkt-bar-name{color:var(--navy);font-weight:800}
+.mkt-bar-item.highlight .mkt-bar-val{color:var(--navy);font-weight:800}
+
+/* ══════════════════════════════════════════════
+   PROTOPERSONA — S3
+══════════════════════════════════════════════ */
+.proto-grid{display:grid;grid-template-columns:240px 1fr;gap:20px;flex:1}
+.proto-profile{
+  padding:20px 16px;border-radius:10px;
+  background:linear-gradient(160deg,var(--blue-dim),var(--teal-dim));
+  border:1px solid rgba(0,87,229,.15);
+  display:flex;flex-direction:column;gap:12px;
+  box-shadow:var(--sh-sm);
+}
+.proto-avatar{
+  width:54px;height:54px;border-radius:50%;
+  background:linear-gradient(135deg,var(--navy),var(--blue));
+  display:flex;align-items:center;justify-content:center;
+  font-size:24px;
+}
+.proto-name{font-size:18px;font-weight:800;letter-spacing:-.01em;color:var(--text-1)}
+.proto-role{font-size:9px;color:var(--teal);font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-top:-6px}
+.proto-quote{
+  font-size:11.5px;line-height:1.55;color:var(--text-2);
+  border-left:2px solid var(--teal);padding-left:10px;font-style:italic;
+}
+.proto-attr{display:flex;flex-direction:column;gap:2px}
+.proto-attr .pa-l{font-size:8.5px;color:var(--teal);text-transform:uppercase;letter-spacing:.1em;font-weight:700}
+.proto-attr .pa-v{font-size:11px;font-weight:600;color:var(--text-1)}
+.proto-right{display:flex;flex-direction:column;gap:10px}
+.pain-list{flex:1;display:flex;flex-direction:column;gap:7px}
+.pain-item{
+  display:flex;gap:10px;align-items:flex-start;
+  padding:9px 12px;border-radius:8px;
+  background:var(--red-dim);border:1px solid rgba(192,57,43,.15);
+  transition:transform .2s,border-color .2s;
+}
+.pain-item:hover{transform:translateX(3px);border-color:rgba(192,57,43,.3)}
+.pain-item .pi{font-size:14px;flex-shrink:0;margin-top:1px}
+.pain-item .pt{font-size:11px;color:var(--text-2);line-height:1.45}
+.pain-item .pt strong{color:var(--text-1)}
+.goal-row{display:flex;flex-wrap:wrap;gap:7px}
+.goal-pill{
+  padding:5px 12px;border-radius:20px;font-size:10.5px;font-weight:600;
+  background:var(--green-dim);border:1px solid rgba(0,135,90,.2);color:var(--green);
+}
+
+/* ══════════════════════════════════════════════
+   ÁRBOL DE PROBLEMAS — S4
+══════════════════════════════════════════════ */
+.tree{flex:1;display:flex;flex-direction:column;gap:4px}
+.tree-row{display:flex;gap:10px}
+.tree-row.effects .eff-card{
+  flex:1;padding:10px 12px;border-radius:8px;
+  background:var(--red-dim);border:1px solid rgba(192,57,43,.18);
+}
+.eff-card h4{font-size:11px;font-weight:700;color:var(--red);margin-bottom:5px}
+.eff-card li{font-size:10.5px;color:var(--text-2);line-height:1.5;padding-left:12px;position:relative}
+.eff-card li::before{content:'›';position:absolute;left:0;color:var(--text-3)}
+.tree-connector{
+  display:flex;justify-content:center;align-items:center;
+  font-size:12px;color:var(--text-3);padding:2px 0;
+  gap:4px;
+}
+.tree-connector span{
+  font-size:8.5px;color:var(--text-3);letter-spacing:.1em;text-transform:uppercase;font-weight:600;
+}
+.problem-box{
+  padding:14px 20px;border-radius:10px;
+  background:linear-gradient(135deg,var(--blue-dim),var(--teal-dim));
+  border:1.5px solid rgba(0,87,229,.3);
+  box-shadow:var(--sh-sm);text-align:center;
+}
+.problem-box h3{font-size:15px;font-weight:700;letter-spacing:-.01em;color:var(--navy)}
+.problem-box p{font-size:10.5px;color:var(--text-2);margin-top:4px}
+.tree-row.causes .cause-card{
+  flex:1;padding:10px 12px;border-radius:8px;
+  background:var(--blue-dim);border:1px solid rgba(0,87,229,.15);
+}
+.cause-card h4{font-size:11px;font-weight:700;color:var(--blue);margin-bottom:5px}
+.cause-card li{font-size:10.5px;color:var(--text-2);line-height:1.5;padding-left:12px;position:relative}
+.cause-card li::before{content:'›';position:absolute;left:0;color:var(--text-3)}
+
+/* ══════════════════════════════════════════════
+   AS IS / TO BE — S5
+══════════════════════════════════════════════ */
+.vs-wrap{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.vs-col{display:flex;flex-direction:column;gap:8px}
+.vs-head{padding:10px 16px;border-radius:8px;text-align:center;}
+.vs-head.as{background:var(--red-dim);border:1px solid rgba(192,57,43,.22)}
+.vs-head.to{background:var(--green-dim);border:1px solid rgba(0,135,90,.22)}
+.vs-head h3{font-size:13px;font-weight:700}
+.vs-head.as h3{color:var(--red)}
+.vs-head.to h3{color:var(--green)}
+.vs-head p{font-size:10px;color:var(--text-3);margin-top:2px}
+.vs-item{
+  flex:1;display:flex;gap:10px;align-items:flex-start;
+  padding:9px 12px;border-radius:8px;border-left:3px solid;
+}
+.vs-item.as{background:var(--red-dim);border-color:var(--red)}
+.vs-item.to{background:var(--green-dim);border-color:var(--green)}
+.vs-item .vi{font-size:14px;flex-shrink:0;margin-top:1px;font-weight:700}
+.vs-item.as .vi{color:var(--red)}
+.vs-item.to .vi{color:var(--green)}
+.vs-item .vt{font-size:11px;color:var(--text-2);line-height:1.45}
+.vs-item .vt strong{color:var(--text-1)}
+
+/* ══════════════════════════════════════════════
+   MOTOR DE DECISIÓN — S6
+══════════════════════════════════════════════ */
+.motor{flex:1;display:flex;flex-direction:column;gap:7px}
+.motor-row{display:flex;gap:10px;align-items:stretch}
+.motor-lbl{
+  width:76px;flex-shrink:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  padding-right:10px;border-right:1px dashed var(--border-1);
+  gap:3px;text-align:center;
+}
+.motor-lbl .ml-n{
+  font-size:24px;font-weight:900;line-height:1;
+  color:var(--border-1);
+}
+.motor-lbl .ml-t{
+  font-size:8.5px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.1em;color:var(--text-3);
+}
+.motor-boxes{flex:1;display:flex;gap:9px}
+.mbox{
+  flex:1;padding:10px 12px;border-radius:9px;
+  display:flex;flex-direction:column;gap:4px;
+}
+.mbox h4{font-size:11.5px;font-weight:700;line-height:1.2;color:var(--text-1)}
+.mbox p{font-size:10px;color:var(--text-2);line-height:1.4}
+.mbox-base{background:var(--surf-1);border:1px dashed var(--border-1)}
+.mbox-1{background:var(--blue-dim);border:1.5px solid rgba(0,87,229,.3)}
+.mbox-2a{background:var(--amber-dim);border:1.5px solid rgba(196,118,0,.28)}
+.mbox-2b{background:var(--green-dim);border:1.5px solid rgba(0,135,90,.28)}
+.mbox-3{background:var(--purple-dim);border:1px solid rgba(109,40,217,.22)}
+.motor-hint{margin-left:86px;font-size:10px;color:var(--text-3);display:flex;align-items:center;gap:8px;font-weight:600}
+.motor-hint .arr{color:var(--text-3)}
+
+/* ══════════════════════════════════════════════
+   DISEÑO ANALÍTICO — S7
+══════════════════════════════════════════════ */
+.da-grid{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.da-col{display:flex;flex-direction:column;gap:10px}
+.da-hdr{padding:12px 16px;border-radius:8px;text-align:center}
+.da-hdr.bl{background:var(--blue-dim);border:1px solid rgba(0,87,229,.22)}
+.da-hdr.gr{background:var(--green-dim);border:1px solid rgba(0,135,90,.22)}
+.da-hdr h3{font-size:13px;font-weight:700;color:var(--text-1)}
+.da-hdr.bl h3{color:var(--blue)}
+.da-hdr.gr h3{color:var(--green)}
+.da-hdr p{font-size:10px;color:var(--text-3);margin-top:2px}
+.da-box{padding:12px 14px;border-radius:8px;display:flex;flex-direction:column;gap:5px}
+.da-box.amber{background:var(--amber-dim);border:1px solid rgba(196,118,0,.2)}
+.da-box.blue{background:var(--blue-dim);border:1px solid rgba(0,87,229,.2)}
+.da-box .dl{font-size:8.5px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px}
+.da-box p{font-size:11px;color:var(--text-2);line-height:1.5}
+.da-note{
+  padding:10px 14px;border-radius:8px;
+  background:var(--surf-1);font-size:11px;line-height:1.5;
+  border-left:3px solid;color:var(--text-2);
+  border-color:var(--border-1);
+}
+
+/* ══════════════════════════════════════════════
+   GAP CUADRANTE — S8
+══════════════════════════════════════════════ */
+.gap-wrap{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.quad-container{
+  display:flex;flex-direction:column;gap:0;
+  border-radius:10px;overflow:hidden;border:1px solid var(--border-1);
+  box-shadow:var(--sh-sm);
+}
+.quad-row{display:flex;flex:1}
+.q{
+  flex:1;padding:12px;display:flex;flex-direction:column;gap:5px;
+  border:1px solid var(--border-0);
+}
+.q h5{font-size:11.5px;font-weight:700;line-height:1.25}
+.q p{font-size:10px;color:var(--text-2);line-height:1.45}
+.q-tag{margin-top:3px}
+.q-gold{background:#fffbeb}
+.q-amber{background:#fff7ed}
+.q-blue{background:#eff6ff}
+.q-red{background:#fff5f5}
+.quad-x{
+  text-align:center;font-size:8px;font-weight:700;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--text-3);padding:5px;
+  border-top:1px solid var(--border-0);background:var(--surf-1);
+}
+.gap-rules{display:flex;flex-direction:column;gap:8px}
+.gap-rule{
+  padding:10px 14px;border-radius:8px;
+  background:var(--surf-0);border:1px solid var(--border-0);border-left:3px solid;
+  display:flex;flex-direction:column;gap:3px;
+  transition:background .2s,transform .2s;
+  box-shadow:var(--sh-sm);
+}
+.gap-rule:hover{background:var(--surf-1);transform:translateX(3px)}
+.gap-rule h5{font-size:11.5px;font-weight:700;color:var(--text-1)}
+.gap-rule p{font-size:10.5px;color:var(--text-2);line-height:1.4}
+
+/* ══════════════════════════════════════════════
+   CANAL JERARQUÍA — S9
+══════════════════════════════════════════════ */
+.canal-wrap{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.jer-list{display:flex;flex-direction:column;gap:7px}
+.jer-item{
+  display:flex;align-items:center;gap:12px;
+  padding:10px 14px;border-radius:8px;
+  background:var(--surf-0);border:1px solid var(--border-0);
+  transition:border-color .2s,transform .2s,box-shadow .2s;
+  box-shadow:var(--sh-sm);
+}
+.jer-item:hover{border-color:var(--border-1);transform:translateX(3px);box-shadow:var(--sh-md)}
+.ji-icon{font-size:20px;width:28px;text-align:center;flex-shrink:0}
+.ji-info{flex:1}
+.ji-info h5{font-size:12px;font-weight:700;color:var(--text-1)}
+.ji-info p{font-size:10px;color:var(--text-3)}
+.cost-tag{padding:3px 10px;border-radius:4px;font-size:9px;font-weight:700}
+.ct-low {background:var(--green-dim);color:var(--green);border:1px solid rgba(0,135,90,.22)}
+.ct-mid {background:var(--amber-dim);color:var(--amber);border:1px solid rgba(196,118,0,.22)}
+.ct-high{background:var(--red-dim);color:var(--red);border:1px solid rgba(192,57,43,.22)}
+.score-card{
+  padding:16px 18px;border-radius:10px;
+  background:var(--surf-1);
+  border:1px solid var(--border-0);
+  display:flex;flex-direction:column;gap:12px;
+  box-shadow:var(--sh-sm);
+}
+.score-lbl{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:var(--teal)}
+.sbar-row{display:flex;align-items:center;gap:10px}
+.sbar-name{width:84px;font-size:10.5px;font-weight:600;flex-shrink:0;color:var(--text-2)}
+.sbar-track{flex:1;height:9px;background:var(--surf-2);border-radius:4px;overflow:hidden}
+.sbar-fill{height:100%;border-radius:4px}
+.sbar-val{width:36px;text-align:right;font-size:11px;font-weight:800;flex-shrink:0;color:var(--text-1)}
+.sbar-win{
+  padding:2px 9px;border-radius:4px;font-size:9px;font-weight:700;white-space:nowrap;
+  background:var(--green-dim);color:var(--green);border:1px solid rgba(0,135,90,.25);
+}
+
+/* ══════════════════════════════════════════════
+   BENEFICIOS — S10
+══════════════════════════════════════════════ */
+.ben-grid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.ben-card{
+  padding:16px;border-radius:10px;
+  background:var(--surf-0);border:1px solid var(--border-0);
+  display:flex;flex-direction:column;gap:7px;
+  transition:border-color .2s,transform .2s,box-shadow .2s;
+  position:relative;overflow:hidden;
+  box-shadow:var(--sh-sm);
+}
+.ben-card::after{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+}
+.ben-card:nth-child(1)::after{background:var(--blue)}
+.ben-card:nth-child(2)::after{background:var(--amber)}
+.ben-card:nth-child(3)::after{background:var(--green)}
+.ben-card:nth-child(4)::after{background:var(--teal)}
+.ben-card:nth-child(5)::after{background:var(--purple)}
+.ben-card:nth-child(6)::after{background:var(--gold)}
+.ben-card:hover{border-color:var(--border-1);transform:translateY(-2px);box-shadow:var(--sh-md)}
+.ben-icon{font-size:22px;line-height:1}
+.ben-title{font-size:12.5px;font-weight:700;color:var(--text-1)}
+.ben-body{font-size:10.5px;color:var(--text-2);line-height:1.5;flex:1}
+.ben-metric{
+  padding:5px 10px;border-radius:5px;text-align:center;font-size:11px;font-weight:700;
+}
+.bm-up  {background:var(--green-dim);color:var(--green);border:1px solid rgba(0,135,90,.18)}
+.bm-dn  {background:var(--red-dim);color:var(--red);border:1px solid rgba(192,57,43,.18)}
+.bm-flat{background:var(--teal-dim);color:var(--teal);border:1px solid rgba(0,122,138,.18)}
+
+/* ══════════════════════════════════════════════
+   HOJA DE RUTA — S11 (Gantt)
+══════════════════════════════════════════════ */
+.gantt-wrap{flex:1;display:flex;flex-direction:column;gap:6px}
+.gantt-row{
+  display:grid;grid-template-columns:196px repeat(12,1fr);
+  gap:0;align-items:center;flex:1;
+  border-radius:7px;overflow:hidden;
+  border:1px solid var(--border-0);
+  background:var(--surf-0);
+  transition:border-color .2s;
+  box-shadow:var(--sh-sm);
+}
+.gantt-row:hover{border-color:var(--border-1)}
+.gantt-label{
+  padding:8px 12px;display:flex;flex-direction:column;gap:2px;
+  border-right:1px solid var(--border-0);background:var(--surf-1);
+}
+.gantt-label h5{font-size:11px;font-weight:700;color:var(--text-1)}
+.gantt-label p{font-size:9.5px;color:var(--text-3)}
+.gantt-cell{
+  height:100%;padding:4px;display:flex;align-items:center;justify-content:center;
+  border-right:1px solid var(--border-0);
+}
+.gantt-cell:last-child{border-right:none}
+.gantt-bar{height:8px;border-radius:4px;width:100%}
+
+/* ══════════════════════════════════════════════
+   CLOSING — S12
+══════════════════════════════════════════════ */
+#s12{
+  justify-content:center;align-items:center;text-align:center;overflow:hidden;
+  background:linear-gradient(135deg,#f0f6ff 0%,#f8fcf8 50%,#fffbf0 100%);
+}
+#s15 .orb{
+  position:absolute;border-radius:50%;filter:blur(90px);pointer-events:none;
+}
+#s15 .orb1{width:650px;height:650px;background:radial-gradient(circle,rgba(0,87,229,.06) 0%,transparent 70%);top:-200px;left:50%;transform:translateX(-50%)}
+#s15 .orb2{width:450px;height:450px;background:radial-gradient(circle,rgba(0,180,200,.05) 0%,transparent 70%);bottom:-150px;right:8%}
+#s15 .close-wrap{
+  position:relative;z-index:1;
+  display:flex;flex-direction:column;gap:18px;align-items:center;
+  max-width:620px;
+}
+#s15 h2{
+  font-size:40px;font-weight:800;line-height:1.08;letter-spacing:-.02em;
+  color:var(--navy);
+}
+#s15 h2 em{
+  font-style:normal;
+  background:linear-gradient(135deg,var(--navy),var(--blue));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+#s15 p.sub{font-size:14px;color:var(--text-2);line-height:1.65;max-width:480px}
+#s15 .pillars{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+#s15 .pillar{
+  padding:10px 20px;border-radius:7px;
+  background:var(--surf-0);border:1px solid var(--border-1);
+  font-size:12px;font-weight:600;color:var(--text-1);
+  box-shadow:var(--sh-sm);
+}
+#s15 .stamp{font-size:14px;font-weight:800;letter-spacing:.1em;color:var(--text-3);margin-top:8px}
+
+/* ══════════════════════════════════════════════
+   ANIMATION HELPER
+══════════════════════════════════════════════ */
+@keyframes countUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.slide.active .kv{animation:countUp .5s ease both}
+.slide.active .sv{animation:countUp .5s .1s ease both}
+.slide.active .sbar-fill{transition:width 1s .2s cubic-bezier(.4,0,.2,1)}
+
+/* ══════════════════════════════════════════════
+   IBK — FLUJO DEL LEAD  (S5-new)
+══════════════════════════════════════════════ */
+.ibk-body{flex:1;display:flex;flex-direction:column;gap:9px;overflow:hidden}
+
+/* Funnel strip */
+.funnel-strip{display:flex;align-items:stretch;gap:0;background:var(--purple-pale);border:1px solid #ddd6fe;border-left:3px solid var(--purple);border-radius:6px;padding:9px 14px;flex-shrink:0}
+.fn-label{display:flex;flex-direction:column;justify-content:center;padding-right:14px;border-right:1px dashed #c4b5fd;margin-right:14px;flex-shrink:0}
+.fn-label .fn-tag{font-size:8px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--purple);margin-bottom:3px}
+.fn-label .fn-sub{font-size:9.5px;color:var(--text-3);line-height:1.3;max-width:130px}
+.fn-label .fn-source{font-size:8px;color:var(--purple);font-weight:600;margin-top:4px}
+.fn-stages{flex:1;display:flex;align-items:center;gap:4px}
+.fn-stage{flex:1;display:flex;flex-direction:column;padding:2px 6px}
+.fn-stage .fn-num{font-size:22px;font-weight:300;color:var(--purple);line-height:1;letter-spacing:-0.5px}
+.fn-stage .fn-num strong{font-weight:700}
+.fn-stage .fn-name{font-size:9px;font-weight:700;color:var(--text-2);text-transform:uppercase;letter-spacing:.8px;margin-top:4px}
+.fn-stage .fn-desc{font-size:9px;color:var(--text-3);margin-top:1px;line-height:1.3}
+.fn-arr{display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;padding:0 4px}
+.fn-arr .fn-pct{font-size:10px;font-weight:700;color:var(--purple);background:var(--white);border:1px solid #c4b5fd;border-radius:10px;padding:1px 7px;line-height:1.3}
+.fn-arr .fn-line{width:28px;height:1px;background:#c4b5fd;margin-top:3px;position:relative}
+.fn-arr .fn-line::after{content:'';position:absolute;right:-1px;top:-3px;width:6px;height:6px;border-top:1px solid #c4b5fd;border-right:1px solid #c4b5fd;transform:rotate(45deg)}
+.fn-stage.fn-final{background:var(--white);border:1px solid var(--indigo);border-radius:5px;padding:5px 10px}
+.fn-stage.fn-final .fn-num{color:var(--indigo)}
+.fn-stage.fn-final .fn-name{color:var(--indigo)}
+
+/* Phase labels */
+.phase-lbl{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.phase-lbl .pl-num{width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0}
+.pl-crm .pl-num{background:var(--navy);color:var(--white)}
+.pl-exec .pl-num{background:var(--teal);color:var(--white)}
+.phase-lbl .pl-text{font-size:9px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase}
+.pl-crm .pl-text{color:var(--blue)}
+.pl-exec .pl-text{color:var(--teal)}
+.phase-lbl .pl-actors{font-size:9px;color:var(--text-3);margin-left:4px}
+
+/* Phase 1 grid */
+.phase1-grid{display:grid;grid-template-columns:1fr 22px 1fr 22px 1fr 22px 1fr 22px 1fr 22px 1fr;grid-template-rows:100px auto;row-gap:8px;flex-shrink:0}
+.step-box{grid-row:1;border-radius:7px;border:1px solid var(--blue-mid);background:var(--blue-pale);padding:9px 11px;display:flex;flex-direction:column;position:relative}
+.sb-dot{width:19px;height:19px;border-radius:50%;background:var(--navy);color:var(--white);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;margin-bottom:5px;flex-shrink:0}
+.sb-title{font-size:11px;font-weight:600;color:var(--text-1);line-height:1.25}
+.sb-sub{font-size:9.5px;color:var(--text-3);margin-top:3px;line-height:1.3}
+.sb-out{margin-top:auto;padding-top:6px;border-top:1px dashed #bdd5fb;font-size:9px;color:var(--navy);line-height:1.3}
+.sb-out::before{content:'→ ';color:var(--blue);font-weight:700}
+.sb-out strong{font-weight:700}
+.sb-model{position:absolute;top:8px;right:8px;width:18px;height:18px;border-radius:4px;background:var(--blue);color:var(--white);font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px rgba(29,110,232,.18)}
+.sb-model.sb-model-green{background:var(--green);box-shadow:0 0 0 2px rgba(15,112,68,.18)}
+.step-box.has-model{border-color:var(--blue)}
+.step-box.has-model-green{border-color:var(--green)}
+.sb-actor{margin-top:5px;display:inline-block;font-size:8px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:2px 6px;border-radius:3px;background:var(--blue-mid);color:#1a3e88;align-self:flex-start}
+.sb1{grid-column:1}.sb2{grid-column:3}.sb3{grid-column:5}.sb4{grid-column:7}.sb5{grid-column:9}.sb6{grid-column:11}
+.flow-arr-ibk{grid-row:1;display:flex;align-items:center;justify-content:center;color:#cbd5e1;font-size:18px;line-height:1}
+.arr12{grid-column:2}.arr23{grid-column:4}.arr34{grid-column:6}.arr45{grid-column:8}.arr56{grid-column:10}
+.has-branch::after{content:'';position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);width:1px;height:9px;background:#cbd5e1}
+.branch-caidas{grid-row:2;grid-column:7;background:var(--red-pale);border:1px solid #fecaca;border-top:3px solid var(--red);border-radius:0 0 6px 6px;padding:6px 9px}
+.bc-title{font-size:8px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--red);margin-bottom:4px}
+.bc-chips{display:flex;flex-direction:column;gap:2px}
+.bc-chip{font-size:9px;color:var(--red);font-weight:500;display:flex;align-items:center;gap:4px}
+.bc-chip::before{content:'×';font-size:10px;font-weight:700}
+.branch-canales{grid-row:2;grid-column:9;display:flex;flex-direction:column;gap:3px;border-top:3px solid var(--blue);padding-top:6px}
+.cn-card{border-radius:4px;padding:3px 7px;border:1px solid transparent}
+.cn-card .cn-name{font-size:10.5px;font-weight:700;display:inline}
+.cn-card .cn-desc{font-size:9px;line-height:1.3;margin-top:1px}
+.cn-tlv{background:var(--blue-pale);border-color:var(--blue-mid)}.cn-tlv .cn-name{color:var(--navy)}.cn-tlv .cn-desc{color:#1a3e88}
+.cn-sel{background:var(--teal-pale);border-color:var(--teal-mid)}.cn-sel .cn-name{color:#0a5469}.cn-sel .cn-desc{color:var(--teal)}
+.cn-bol{background:var(--surf-1);border-color:var(--border-0)}.cn-bol .cn-name{color:var(--text-2)}.cn-bol .cn-desc{color:var(--text-3)}
+
+/* Day separator */
+.day-sep{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.day-sep::before,.day-sep::after{content:'';flex:1;height:1px;border-top:1.5px dashed #fcd34d}
+.day-badge{font-size:9.5px;font-weight:600;color:var(--amber);background:var(--amber-pale);border:1px solid #fde68a;border-radius:20px;padding:4px 14px;white-space:nowrap}
+
+/* Phase 2 */
+.phase2-flow{display:flex;align-items:stretch;gap:12px;flex:1;min-height:0}
+.f2-step{border-radius:7px;border:1px solid var(--teal-mid);background:var(--teal-pale);padding:10px 12px;display:flex;flex-direction:column;flex-shrink:0}
+.f2-step.f2-targeting{width:240px}
+.f2-step.f2-journey{width:220px}
+.f2-dot{width:19px;height:19px;border-radius:50%;background:var(--teal);color:var(--white);font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:5px}
+.f2-title{font-size:11px;font-weight:600;color:var(--text-1);line-height:1.25;margin-bottom:3px}
+.f2-desc{font-size:10px;color:var(--text-3);line-height:1.45;flex:1}
+.f2-desc strong{font-weight:600;color:var(--text-2)}
+.f2-actor{margin-top:5px;font-size:8px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--teal);background:var(--teal-mid);display:inline-block;padding:2px 6px;border-radius:3px;align-self:flex-start}
+.f2-arrow{color:#cbd5e1;font-size:18px;align-self:center;flex-shrink:0}
+.j-pills-box{flex:1;border-radius:7px;border:1px solid var(--green-mid);background:var(--green-pale);padding:10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
+.j-pills-box .jb-title{grid-column:1/-1;font-size:8px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--green);margin-bottom:1px}
+.j-pill{background:var(--white);border:1px solid var(--green-mid);border-radius:5px;padding:5px 8px}
+.j-pill strong{display:block;font-size:8.5px;font-weight:700;color:var(--green);letter-spacing:.8px;text-transform:uppercase;margin-bottom:1px}
+.j-pill span{font-size:9.5px;color:#0d4030}
+.j-note{grid-column:1/-1;font-size:9px;color:var(--text-3);line-height:1.4;margin-top:1px;padding-top:5px;border-top:1px solid var(--green-mid)}
+
+/* ══════════════════════════════════════════════
+   IBK — ROL DE LOS MODELOS  (S7-new)
+══════════════════════════════════════════════ */
+.s2-context{display:flex;align-items:center;gap:24px;padding:9px 16px;background:var(--blue-pale);border:1px solid var(--blue-mid);border-left:3px solid var(--blue);border-radius:6px;flex-shrink:0}
+.s2-ctx-item{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text-2)}
+.s2-ctx-item strong{font-weight:700;color:var(--navy)}
+.s2-ctx-dot{width:6px;height:6px;border-radius:50%;background:var(--blue);flex-shrink:0}
+.s2-ctx-div{width:1px;height:18px;background:var(--blue-mid);flex-shrink:0}
+.models-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;flex:1;min-height:0}
+.model-card{border-radius:12px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 3px 16px rgba(15,23,42,.10)}
+.mc-hd{padding:14px 18px;display:flex;align-items:center;gap:12px}
+.mc-prop .mc-hd{background:var(--blue)}
+.mc-canal .mc-hd{background:var(--green)}
+.mc-hd-icon{width:46px;height:46px;border-radius:10px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.mc-hd-info{flex:1}
+.mc-hd-eyebrow{font-size:8px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.6);margin-bottom:3px}
+.mc-hd-name{font-size:17px;font-weight:700;color:white;line-height:1.1}
+.mc-hd-step{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:white;flex-shrink:0}
+.mc-bd{padding:12px 18px 14px;background:white;flex:1;display:flex;flex-direction:column;gap:9px}
+.mc-q{font-size:13px;font-weight:600;color:var(--text-1);line-height:1.3}
+.mc-prop .mc-q{color:var(--navy)}
+.mc-canal .mc-q{color:#0a3d20}
+.mc-pipe{display:flex;align-items:center;background:var(--surf-1);border-radius:8px;padding:10px 8px}
+.mc-pn{flex:1;text-align:center}
+.mc-pn-lbl{font-size:7.5px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:5px}
+.mc-pn-main{font-size:13px;font-weight:700;line-height:1.2;margin-bottom:2px}
+.mc-pn-sub{font-size:9px;opacity:.7;line-height:1.3}
+.mc-pn-in .mc-pn-lbl{color:var(--text-3)}
+.mc-pn-in .mc-pn-main{color:var(--text-2)}
+.mc-pn-model{flex:1.15;background:white;border-radius:7px;padding:7px 10px;box-shadow:0 1px 6px rgba(15,23,42,.11)}
+.mc-prop .mc-pn-model .mc-pn-lbl{color:var(--blue)}
+.mc-prop .mc-pn-model .mc-pn-main{color:var(--blue);font-size:14px;font-weight:800}
+.mc-canal .mc-pn-model .mc-pn-lbl{color:var(--green)}
+.mc-canal .mc-pn-model .mc-pn-main{color:var(--green);font-size:14px;font-weight:800}
+.mc-pn-model .mc-pn-sub{color:var(--text-3);opacity:1}
+.mc-prop .mc-pn-out .mc-pn-lbl{color:var(--blue)}
+.mc-prop .mc-pn-out .mc-pn-main{color:var(--navy);font-weight:800}
+.mc-canal .mc-pn-out .mc-pn-lbl{color:var(--green)}
+.mc-canal .mc-pn-out .mc-pn-main{color:#0a3d20;font-weight:800}
+.mc-pipe-arr{flex-shrink:0;width:24px;display:flex;align-items:center;justify-content:center}
+.mc-prop .mc-pipe-arr{color:var(--blue-mid)}
+.mc-canal .mc-pipe-arr{color:var(--green-mid)}
+.mc-compare{display:flex;align-items:stretch;border-radius:8px;overflow:hidden;border:1px solid var(--border-0);flex-shrink:0}
+.mc-cmp-col{flex:1;padding:9px 13px}
+.mc-cmp-lbl{font-size:7.5px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:5px}
+.mc-cmp-txt{font-size:11px;line-height:1.4}
+.mc-cmp-txt strong{font-weight:700}
+.mc-cmp-before{background:var(--amber-pale)}
+.mc-cmp-before .mc-cmp-lbl{color:var(--amber)}
+.mc-cmp-before .mc-cmp-txt{color:#78400a}
+.mc-prop .mc-cmp-after{background:var(--blue-pale)}
+.mc-prop .mc-cmp-after .mc-cmp-lbl{color:var(--blue)}
+.mc-prop .mc-cmp-after .mc-cmp-txt{color:#1a3e7a}
+.mc-canal .mc-cmp-after{background:var(--green-pale)}
+.mc-canal .mc-cmp-after .mc-cmp-lbl{color:var(--green)}
+.mc-canal .mc-cmp-after .mc-cmp-txt{color:#0a3d20}
+.mc-cmp-div{width:28px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--surf-1);border-left:1px solid var(--border-0);border-right:1px solid var(--border-0);font-size:14px;color:var(--text-3)}
+.mc-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.mc-chip{font-size:9.5px;font-weight:500;padding:3px 10px;border-radius:20px}
+.mc-prop .mc-chip{background:#dceeff;color:#1a4e9e}
+.mc-canal .mc-chip{background:#d1f7e5;color:#0a4d2b}
+.flow-callout{background:var(--navy);border-radius:8px;padding:10px 20px;display:flex;align-items:center;gap:20px;flex-shrink:0}
+.fc-label{font-size:8px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:rgba(255,255,255,.42);margin-bottom:4px}
+.fc-text{font-size:12px;font-weight:400;color:var(--white);line-height:1.45}
+.fc-text strong{font-weight:700;color:#93c5fd}
+.fc-div{width:1px;height:28px;background:rgba(255,255,255,.14);flex-shrink:0}
+.fc-blk{flex:1}
+.fc-blk.sm{flex:0 0 auto;min-width:160px}
+.flow-mini{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.fm-step{font-size:10px;font-weight:500;color:rgba(255,255,255,.45);white-space:nowrap}
+.fm-step.hi{font-weight:700;color:#93c5fd;background:rgba(147,197,253,.12);padding:2px 7px;border-radius:4px}
+.fm-arr{color:rgba(255,255,255,.2);font-size:12px}
+
+/* ══════════════════════════════════════════════
+   IBK — ORGANIZACIÓN DEL EQUIPO  (S8-new)
+══════════════════════════════════════════════ */
+.s3-compare{flex:1;min-height:0;display:flex;align-items:stretch;gap:10px}
+.s3-panel-lbl{font-size:9px;font-weight:800;letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.s3-panel-lbl::after{content:"";flex:1;height:1px;background:currentColor;opacity:.3}
+.s3-lbl-antes{color:#c8352b}
+.s3-lbl-ahora{color:var(--green)}
+.s3-antes{width:250px;flex-shrink:0;display:flex;flex-direction:column}
+.s3-antes-inner{flex:1;position:relative;background:#fef6f5;border:1.5px solid #fad4d0;border-radius:12px;padding:16px 14px 11px;display:flex;flex-direction:column}
+.s3-antes-tag{position:absolute;top:-9px;right:14px;background:#c8352b;color:white;font-size:8px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 9px;border-radius:4px}
+.s3-antes-kpi{display:flex;align-items:center;gap:10px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px dashed #f1d7d4}
+.s3-antes-kpi-num{font-size:38px;font-weight:700;line-height:1;color:#c8352b}
+.s3-antes-kpi-lbl{font-size:10px;font-weight:700;color:#7c1f18;line-height:1.25}
+.s3-antes-kpi-lbl span{display:block;font-size:7.5px;font-weight:400;color:#94605c;font-style:italic;margin-top:2px}
+.s3-roles-grid{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:4px 6px;align-content:start}
+.s3-role{display:flex;align-items:center;gap:4px;background:white;border:1px solid #f1d7d4;border-radius:4px;padding:3px 5px 3px 4px}
+.s3-role .ico-p{width:10px;height:13px;color:#c7918c;flex-shrink:0}
+.s3-role span{font-size:7.5px;font-weight:600;color:#94605c;line-height:1.15}
+.s3-antes-pains{margin-top:7px;padding:7px 8px;background:white;border:1px dashed #f1d7d4;border-radius:6px;display:flex;flex-direction:column;gap:3px}
+.s3-pain{font-size:7.5px;font-weight:600;color:#94605c;display:flex;align-items:center;gap:5px;line-height:1.2}
+.s3-pain-x{display:inline-flex;align-items:center;justify-content:center;width:12px;height:12px;border-radius:50%;background:#c8352b;color:white;font-size:8px;font-weight:800;flex-shrink:0}
+.s3-antes-foot{margin-top:7px;font-size:8px;color:#94605c;font-style:italic;text-align:center;font-weight:700}
+.s3-arrow-col{width:100px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;align-self:stretch;background:linear-gradient(180deg,#fef6f5 0%,#fafcfa 45%,#e8f8ee 100%);border:1px solid var(--border-0);border-radius:12px;padding:14px 6px;position:relative}
+.s3-arrow-col::before{content:"transformación";position:absolute;top:8px;left:0;right:0;text-align:center;font-size:7px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-3)}
+.s3-arrow-kpi{display:flex;flex-direction:column;align-items:center;gap:0;margin-top:14px}
+.s3-arrow-kpi .k1{font-size:30px;font-weight:700;color:#c8352b;line-height:.95;text-decoration:line-through;text-decoration-color:rgba(200,53,43,.45);text-decoration-thickness:2px}
+.s3-arrow-kpi .k-arrow{font-size:22px;color:var(--navy);font-weight:300;line-height:1;margin:2px 0}
+.s3-arrow-kpi .k2{font-size:52px;font-weight:800;color:var(--green);line-height:.9;text-shadow:0 2px 6px rgba(15,112,68,.18)}
+.s3-arrow-kpi-sub{font-size:8px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:var(--green);margin-top:2px}
+.s3-arrow-lbl{font-size:7.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--navy);text-align:center;line-height:1.4;border-top:1px dashed #cbd5e1;padding-top:7px;margin-top:auto;width:80%}
+.s3-ahora{flex:1;min-width:0;display:flex;flex-direction:column}
+.s3-ahora-inner{flex:1;position:relative;background:white;border:1.5px solid var(--green-mid);border-radius:12px;padding:14px 18px 14px;display:flex;flex-direction:column;gap:7px;box-shadow:0 2px 10px rgba(15,112,68,.06)}
+.s3-ahora-tag{position:absolute;top:-9px;right:18px;background:var(--green);color:white;font-size:8px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 9px;border-radius:4px}
+.s3-lane{display:flex;align-items:stretch;gap:12px;flex:1;min-height:0}
+.s3-lane-lbl{width:80px;flex-shrink:0;display:flex;flex-direction:column;justify-content:center;padding-right:8px;border-right:2px solid}
+.s3-lane-lbl .lbl-name{font-size:11px;font-weight:800;letter-spacing:.5px;line-height:1.2;text-transform:uppercase}
+.s3-lane-lbl .lbl-pre{font-size:7px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:var(--text-3);margin-bottom:2px}
+.s3-lane-lbl .lbl-count{font-size:8.5px;font-weight:800;color:var(--navy);margin-top:4px;padding-top:4px;border-top:1px solid currentColor}
+.s3-lane-lbl .lbl-sub{font-size:7.5px;color:var(--text-3);margin-top:3px;line-height:1.3;font-weight:500}
+.s3-lane-content{flex:1;display:flex;align-items:center;gap:8px}
+.lane-usr .s3-lane-lbl{border-color:var(--blue)}.lane-usr .lbl-name{color:var(--blue)}
+.lane-chap .s3-lane-lbl{border-color:var(--green)}.lane-chap .lbl-name{color:var(--green)}
+.lane-neg .s3-lane-lbl{border-color:var(--amber)}.lane-neg .lbl-name{color:var(--amber)}
+.s3-dom-chip{flex:1;background:var(--blue-pale);border:1px solid var(--blue-mid);border-radius:7px;padding:8px 9px;display:flex;align-items:center;gap:8px;min-height:48px}
+.s3-dom-chip-txt{display:flex;flex-direction:column;min-width:0;flex:1}
+.s3-dom-chip-name{font-size:10px;font-weight:800;color:var(--blue);line-height:1.1}
+.s3-dom-chip-sub{font-size:7.5px;color:var(--text-3);margin-top:2px;line-height:1.2;font-weight:500}
+.s3-dom-chip-icons{display:flex;gap:2px;flex-shrink:0}
+.s3-chapter-card{flex:1;height:100%;background:linear-gradient(135deg,#e8f8ee 0%,#d9f1e2 100%);border:1.5px solid var(--green);border-radius:10px;padding:10px 14px;display:flex;align-items:center;gap:14px;position:relative;overflow:hidden}
+.s3-chapter-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--green)}
+.s3-chap-badge2{flex-shrink:0;background:var(--navy);color:white;padding:9px 12px;border-radius:8px;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:84px;box-shadow:0 3px 10px rgba(22,40,64,.18);position:relative}
+.s3-chap-badge2::after{content:"";position:absolute;right:-4px;top:50%;transform:translateY(-50%) rotate(45deg);width:8px;height:8px;background:var(--navy)}
+.s3-chap-badge2 .b-eyebrow{font-size:7px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;opacity:.7}
+.s3-chap-badge2 .b-acoe{font-size:16px;font-weight:800;letter-spacing:.8px;line-height:1}
+.s3-chap-badge2 .b-int{font-size:7.5px;font-weight:600;opacity:.85;margin-top:1px}
+.s3-chap-profiles2{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-items:center}
+.s3-chap-prof2{display:flex;flex-direction:column;align-items:center;gap:3px;background:rgba(255,255,255,.75);border-radius:6px;padding:6px 4px 5px;position:relative;border:1px solid rgba(15,112,68,.15)}
+.s3-chap-prof2-num{position:absolute;top:-6px;right:-4px;width:18px;height:18px;border-radius:50%;background:var(--navy);color:white;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;line-height:1;box-shadow:0 2px 4px rgba(0,0,0,.15)}
+.s3-chap-prof2-icons{display:flex;gap:2px}
+.s3-chap-prof2-lbl{font-size:9px;font-weight:800;color:var(--navy);text-align:center;line-height:1.15}
+.s3-chap-prof2-role{font-size:7px;color:var(--text-3);text-align:center;line-height:1.2;font-weight:500;font-style:italic}
+.s3-chap-prof2-from{font-size:6.5px;font-weight:700;color:var(--green);text-align:center;line-height:1.25;margin-top:2px;padding-top:3px;border-top:1px dashed rgba(15,112,68,.3);width:90%;letter-spacing:.2px}
+.p-ba .ico-p{color:var(--indigo)}.p-ds .ico-p{color:var(--blue)}.p-ops .ico-p{color:var(--teal)}.p-de .ico-p{color:#b45309}
+.s3-neg-chip{flex:1;background:var(--amber-pale);border:1px solid #f4d38f;border-radius:7px;padding:8px 11px;display:flex;align-items:center;gap:9px;min-height:48px}
+.s3-neg-chip-txt{display:flex;flex-direction:column;min-width:0;flex:1}
+.s3-neg-chip-name{font-size:10px;font-weight:800;color:#b45309;line-height:1.1}
+.s3-neg-chip-sub{font-size:7.5px;color:#94605c;margin-top:2px;line-height:1.2;font-weight:500}
+.s3-neg-chip-icons{display:flex;gap:2px;flex-shrink:0}
+.s3-flow-arrows{display:flex;align-items:center;justify-content:space-around;height:14px;padding-left:92px}
+.s3-flow-arrows .fa{font-size:12px;color:var(--green);font-weight:700;line-height:1;opacity:.55}
+.ico-p{width:14px;height:17px;flex-shrink:0;display:inline-block;vertical-align:middle}
+.s3-ways{flex-shrink:0;display:flex;align-items:stretch;gap:12px;background:linear-gradient(90deg,#f0fbf4 0%,#e6f7ed 100%);border:1px solid var(--green-mid);border-radius:10px;padding:9px 14px 9px 16px;position:relative;overflow:hidden}
+.s3-ways::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--green)}
+.s3-ways-lbl{flex-shrink:0;width:138px;display:flex;flex-direction:column;justify-content:center;padding-right:10px;border-right:1px dashed rgba(15,112,68,.35)}
+.s3-ways-eyebrow{font-size:8px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:var(--green);line-height:1.2}
+.s3-ways-title{font-size:15px;font-weight:800;color:var(--navy);margin-top:2px;line-height:1.1}
+.s3-ways-list{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:center}
+.s3-way{display:flex;align-items:flex-start;gap:9px}
+.s3-way-ico{width:28px;height:28px;border-radius:7px;background:white;border:1px solid var(--green-mid);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--green)}
+.s3-way-ico svg{width:16px;height:16px}
+.s3-way-txt{display:flex;flex-direction:column;min-width:0;padding-top:1px}
+.s3-way-h{font-size:10.5px;font-weight:800;color:var(--navy);line-height:1.2}
+.s3-way-s{font-size:8px;color:var(--text-2);line-height:1.35;margin-top:2px;font-weight:500}
+.s3-way-tag{display:inline-block;align-self:flex-start;margin-top:4px;background:white;border:1px solid var(--green-mid);color:var(--green);font-size:7px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;padding:2px 6px;border-radius:3px}
+.s3-benefits{display:flex;flex-shrink:0;align-items:stretch;background:white;border:1px solid var(--border-0);border-radius:8px;height:34px;overflow:hidden}
+.s3-ben{flex:1;display:flex;align-items:center;gap:8px;padding:0 14px;position:relative;border-right:1px solid var(--border-0)}
+.s3-ben:last-child{border-right:none}
+.s3-ben-plus{width:20px;height:20px;border-radius:5px;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:white}
+.s3-bi-blue .s3-ben-plus{background:var(--blue)}.s3-bi-teal .s3-ben-plus{background:var(--teal)}.s3-bi-amber .s3-ben-plus{background:#b45309}.s3-bi-green .s3-ben-plus{background:var(--green)}
+.s3-ben-plus svg{width:11px;height:11px;stroke:white;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.s3-ben-txt{display:flex;align-items:baseline;gap:6px;min-width:0;flex:1}
+.s3-ben-title{font-size:10.5px;font-weight:800;line-height:1;flex-shrink:0}
+.s3-bi-blue .s3-ben-title{color:var(--blue)}.s3-bi-teal .s3-ben-title{color:var(--teal)}.s3-bi-amber .s3-ben-title{color:#b45309}.s3-bi-green .s3-ben-title{color:var(--green)}
+.s3-ben-sub{font-size:8px;color:var(--text-3);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
+</head>
+<body>
+
+<div class="progress-bar" id="progressBar"></div>
+
+<div class="deck">
+
+<!-- ════════════════════════════
+     S0 · COVER
+════════════════════════════ -->
+<div class="slide active" id="s0">
+  <div class="bg-grid"></div>
+  <div class="bg-orb1"></div>
+  <div class="bg-orb2"></div>
+  <div class="cover-wrap">
+    <div class="cover-left">
+      <div class="eyebrow">Frente Modelos · Segmento Masivos · Plan Reconquista</div>
+      <h1>Motor de Decisión<br>para <em>Préstamos<br>Personales</em></h1>
+      <p class="sub">Arquitectura analítica multicanal que optimiza efectividad comercial, reduce costo por contacto y personaliza la experiencia del cliente a escala.</p>
+      <div class="meta-pills">
+        <span class="mp">Empresa <b>Interbank</b></span>
+        <span class="mp">Producto <b>Préstamos Personales (PP)</b></span>
+        <span class="mp">Fecha <b>Mayo 2026</b></span>
+      </div>
+      <div class="conf-badge">🔒 Confidencial · Uso Interno</div>
+    </div>
+    <div class="cover-right">
+      <div class="stat-card">
+        <div class="sv" style="color:var(--navy)">S/ 72.9B</div>
+        <div class="sl">Activos totales 2024</div>
+        <div class="sd">↑ 3.er banco más grande del Perú (SBS)</div>
+      </div>
+      <div class="stat-card">
+        <div class="sv" style="color:var(--blue)">+2 M</div>
+        <div class="sl">Clientes activos</div>
+        <div class="sd" style="color:var(--text-3)">Segmento Masivos — principal base de PP</div>
+      </div>
+      <div class="stat-card">
+        <div class="sv" style="color:var(--green)">S/ 933M</div>
+        <div class="sl">Utilidad neta 2024</div>
+        <div class="sd">↑ rentabilidad recuperada post-pandemia</div>
+      </div>
+      <div class="stat-card" style="background:linear-gradient(135deg,var(--blue-dim),var(--teal-dim));border-color:rgba(0,122,138,.18)">
+        <div class="sv" style="color:var(--amber);font-size:20px">128 años</div>
+        <div class="sl">Fundado el 1 de mayo de 1897</div>
+        <div class="sd" style="color:var(--text-3)">Grupo Intercorp · BVL: INTERBC1</div>
+      </div>
+    </div>
+  </div>
+  <div class="ver-line"></div>
+  <div class="logo-stamp">INTERBANK</div>
+</div>
+
+<!-- ════════════════════════════
+     S1 · AGENDA
+════════════════════════════ -->
+<div class="slide" id="s1">
+  <div class="stripe"></div>
+  <div class="sh">
+    <div class="sh-meta">
+      <div class="sh-section">Estructura de la presentación</div>
+      <div class="sh-breadcrumb">Inicio</div>
+    </div>
+    <h2>Cuatro bloques llevan del <em>contexto</em> a la solución ejecutable</h2>
+    <div class="sh-divider"></div>
+  </div>
+  <div class="body">
+    <div class="agenda-wrap">
+      <div class="agenda-timeline">
+        <div class="agt-step">
+          <div class="agt-num-wrap"><div class="agt-num">01</div></div>
+          <div class="agt-card">
+            <div class="ac-icon">🏦</div>
+            <h3>Datos de la Empresa</h3>
+            <p>Posición de mercado, portafolio de productos, canales de contacto y contexto competitivo de Interbank.</p>
+            <div class="ac-sub">Slide 3</div>
+          </div>
+        </div>
+        <div class="agt-step">
+          <div class="agt-num-wrap"><div class="agt-num">02</div></div>
+          <div class="agt-card">
+            <div class="ac-icon">👤</div>
+            <h3>Usuario Objetivo</h3>
+            <p>El líder de squad: objetivos de negocio, frustraciones con el proceso actual y definición de éxito.</p>
+            <div class="ac-sub">Slide 4</div>
+          </div>
+        </div>
+        <div class="agt-step">
+          <div class="agt-num-wrap"><div class="agt-num">03</div></div>
+          <div class="agt-card">
+            <div class="ac-icon">🌳</div>
+            <h3>Árbol de Problemas</h3>
+            <p>Las cuatro categorías de causas raíz de la baja efectividad en PP y sus efectos medibles en el P&amp;L.</p>
+            <div class="ac-sub">Slide 5</div>
+          </div>
+        </div>
+        <div class="agt-step">
+          <div class="agt-num-wrap"><div class="agt-num">04</div></div>
+          <div class="agt-card">
+            <div class="ac-icon">�</div>
+            <h3>Contexto Actual</h3>
+            <p>Flujo del lead, proceso AS IS / TO BE, rol de los dos modelos ML y organización del ML Chapter.</p>
+            <div class="ac-sub">Slides 6 – 9</div>
+          </div>
+        </div>
+        <div class="agt-step">
+          <div class="agt-num-wrap"><div class="agt-num">05</div></div>
+          <div class="agt-card">
+            <div class="ac-icon">�🚀</div>
+            <h3>Propuesta de Solución</h3>
+            <p>Arquitectura 3 capas, diseño analítico, GAP competitivo, jerarquía de canal, impacto y hoja de ruta.</p>
+            <div class="ac-sub">Slides 10 – 15</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="foot-left">Confidencial · Uso Interno · Interbank</div>
+    <div class="foot-right">Motor de Decisión PP · Mayo 2026</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════
+     S2 · EMPRESA
+════════════════════════════ -->
+<div class="slide" id="s2">
+  <div class="stripe"></div>
+  <div class="sh">
+    <div class="sh-meta">
+      <div class="sh-section">01 · Datos de la Empresa</div>
+      <div class="sh-breadcrumb"><span>Inicio</span> / Empresa</div>
+    </div>
+    <h2>Interbank ocupa el <em>3.er lugar en activos</em> con una plataforma multicanal de 9 puntos de contacto</h2>
+    <div class="insight"><strong>Key insight:</strong> la escala de +2M de clientes masivos y la red multicanal activa crean la infraestructura ideal para un motor de decisión — el uplift potencial es significativo desde el primer piloto.</div>
+    <div class="sh-divider"></div>
+  </div>
+  <div class="body">
+    <div class="emp-grid">
+      <div class="emp-left">
+        <div class="kpi-row">
+          <div class="kpi"><div class="kv">S/ 72.9B</div><div class="kl">Activos totales 2024</div><div class="kd">↑ 3.er banco del Perú</div></div>
+          <div class="kpi"><div class="kv">+2M</div><div class="kl">Clientes activos</div><div class="kd" style="color:var(--teal)">Base PP: Segmento Masivos</div></div>
+          <div class="kpi"><div class="kv">6,328</div><div class="kl">Empleados 2024</div><div class="kd" style="color:var(--text-3)">128+ agencias a nivel nacional</div></div>
+        </div>
+        <table class="dtable">
+          <thead><tr><th>Dato institucional</th><th>Valor</th></tr></thead>
+          <tbody>
+            <tr><td>Razón social</td><td><strong>Banco Internacional del Perú S.A.A.</strong></td></tr>
+            <tr><td>RUC</td><td><strong>20100053455</strong></td></tr>
+            <tr><td>Fundación</td><td><strong>1 mayo 1897</strong> — 128 años</td></tr>
+            <tr><td>Sede</td><td>Av. Carlos Villarán 140, La Victoria, Lima</td></tr>
+            <tr><td>Grupo</td><td><strong>Intercorp</strong> · BVL: INTERBC1</td></tr>
+            <tr><td>CEO</td><td><strong>Carlos Tori Grande</strong> (desde mayo 2024)</td></tr>
+            <tr><td>Presidente</td><td>Carlos Rodríguez-Pastor Persivale</td></tr>
+            <tr><td>Utilidad neta 2024</td><td><strong>S/ 933M</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="emp-right">
+        <div>
+          <div class="sec-lbl">Posición de mercado — activos totales (estimado 2024)</div>
+          <div class="mkt-bar-list">
+            <div class="mkt-bar-item"><span class="mkt-bar-name">BCP</span><div class="mkt-bar-track"><div class="mkt-bar-fill" style="width:100%;background:var(--border-1)"></div></div><span class="mkt-bar-val">S/228B</span></div>
+            <div class="mkt-bar-item"><span class="mkt-bar-name">BBVA</span><div class="mkt-bar-track"><div class="mkt-bar-fill" style="width:54%;background:var(--border-1)"></div></div><span class="mkt-bar-val">S/123B</span></div>
+            <div class="mkt-bar-item highlight"><span class="mkt-bar-name">Interbank</span><div class="mkt-bar-track"><div class="mkt-bar-fill" style="width:32%;background:var(--navy)"></div></div><span class="mkt-bar-val">S/73B</span></div>
+            <div class="mkt-bar-item"><span class="mkt-bar-name">Scotiabank</span><div class="mkt-bar-track"><div class="mkt-bar-fill" style="width:26%;background:var(--border-1)"></div></div><span class="mkt-bar-val">S/59B</span></div>
+          </div>
+        </div>
+        <div>
+          <div class="sec-lbl">Canales de contacto activos</div>
+          <div style="display:flex;flex-wrap:wrap;gap:7px">
+            <span class="tag t-blue">📞 Televentas</span>
+            <span class="tag t-blue">🏦 Agencias</span>
+            <span class="tag t-blue">🤝 Agentes</span>
+            <span class="tag t-teal">📧 Email HTML</span>
+            <span class="tag t-teal">💬 SMS</span>
+            <span class="tag t-teal">🔔 Push</span>
+            <span class="tag t-teal">📱 In-App</span>
+            <span class="tag t-teal">📣 Pauta Digital</span>
+            <span class="tag t-teal">💚 WhatsApp</span>
+          </div>
+        </div>
+        <div>
+          <div class="sec-lbl">Portafolio relevante al proyecto</div>
+          <table class="dtable">
+            <tbody>
+              <tr><td>🎯 Préstamos Personales</td><td><strong>Producto focal</strong> del motor de decisión</td></tr>
+              <tr><td>💳 Tarjetas de crédito</td><td>Señales de comportamiento transaccional</td></tr>
+              <tr><td>💰 CTS y Ahorros</td><td>Variables de capacidad de pago</td></tr>
+              <tr><td>🛡️ Interseguro</td><td>Squad hermano — datos compartidos</td></tr>
+              <tr><td>📱 App Interbank</td><td>Canal y fuente de señales digitales</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="foot-left">Confidencial · Uso Interno · Interbank</div>
+    <div class="foot-right">Motor de Decisión PP · Mayo 2026 · Slide 3</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════
+     S3 · PROTOPERSONA
+════════════════════════════ -->
+<div class="slide" id="s3">
+  <div class="stripe"></div>
+  <div class="sh">
+    <div class="sh-meta">
+      <div class="sh-section">02 · Usuario Objetivo</div>
+      <div class="sh-breadcrumb"><span>Inicio</span> / <span>Empresa</span> / Usuario</div>
+    </div>
+    <h2>El usuario no solo necesita un score — necesita saber <em>a quién, por qué y por dónde</em></h2>
+    <div class="sh-divider"></div>
+  </div>
+  <div class="body">
+    <div class="proto-grid">
+      <div class="proto-profile">
+        <div class="proto-avatar">👤</div>
+        <div>
+          <div class="proto-name">Juan Pérez</div>
+          <div class="proto-role">Líder de Squad · Financiero &amp; Seguros</div>
+        </div>
+        <p class="proto-quote">"No me basta saber a quién ofrecer; necesito saber por dónde me responderá mejor."</p>
+        <div class="proto-attr"><div class="pa-l">Experiencia</div><div class="pa-v">10+ años en banca y data marketing</div></div>
+        <div class="proto-attr"><div class="pa-l">Stakeholders</div><div class="pa-v">CRM · Data · Riesgo · Canales</div></div>
+        <div class="proto-attr"><div class="pa-l">Cadencia reporting</div><div class="pa-v">Revisión semanal · Comité mensual</div></div>
+        <div class="proto-attr"><div class="pa-l">Métrica de éxito</div><div class="pa-v">Conversión, CPA, Lift incremental</div></div>
+      </div>
+      <div class="proto-right">
+        <div class="key-box" style="margin-bottom:6px">
+          <div class="kb-label">Hallazgo</div>
+          <div>El squad gestiona campañas de PP sin herramientas de recomendación de canal. La asignación se hace por <strong>regla segmento-canal</strong>, no por comportamiento individual — generando contactos improductivos y fatiga.</div>
+        </div>
+        <div class="sec-lbl">Principales puntos de fricción</div>
+        <div class="pain-list">
+          <div class="pain-item"><span class="pi">🔲</span><span class="pt"><strong>Score opaco:</strong> no puede explicar al comité por qué un cliente fue seleccionado ni cuánto contribuye cada variable.</span></div>
+          <div class="pain-item"><span class="pi">📡</span><span class="pt"><strong>Canal por regla, no por comportamiento:</strong> baja tasa de contacto efectivo. Clientes activos en app reciben SMS.</span></div>
+          <div class="pain-item"><span class="pi">🗂️</span><span class="pt"><strong>Datos dispersos:</strong> consolida manualmente desde CRM, Canales y Data. Pierde 2–3 días por campaña.</span></div>
+          <div class="pain-item"><span class="pi">📉</span><span class="pt"><strong>Sin A/B testing sistemático:</strong> no distingue la colocación incremental de la orgánica, subestimando el ROI real.</span></div>
+          <div class="pain-item"><span class="pi">😤</span><span class="pt"><strong>Fatiga del cliente:</strong> impactos repetidos generan opt-outs y reclamos que deterioran el NPS del segmento.</span></div>
+        </div>
+        <div class="sec-lbl">Criterios de éxito del usuario</div>
+        <div class="goal-row">
+          <span class="goal-pill">↑ Tasa de conversión PP</span>
+          <span class="goal-pill">Canal recomendado por cliente</span>
+          <span class="goal-pill">Score explicable en comité</span>
+          <span class="goal-pill">↓ CPA por campaña</span>
+          <span class="goal-pill">Lift incremental medido</span>
+          <span class="goal-pill">Mora estable</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="foot-left">Confidencial · Uso Interno · Interbank</div>
+    <div class="foot-right">Motor de Decisión PP · Mayo 2026 · Slide 4</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════
+     S4 · ÁRBOL DE PROBLEMAS
+════════════════════════════ -->
+<div class="slide" id="s4">
+  <div class="stripe"></div>
+  <div class="sh">
+    <div class="sh-meta">
+      <div class="sh-section">03 · Árbol de Problemas</div>
+      <div class="sh-breadcrumb"><span>Inicio</span> / <span>Usuario</span> / Problema</div>
+    </div>
+    <h2>La baja efectividad surge de <em>cuatro causas raíz</em> y se traduce en tres efectos medibles</h2>
+    <div class="sh-divider"></div>
+  </div>
+  <div class="body">
+    <div class="tree">
+      <div class="tree-row effects">
+        <div class="eff-card"><h4>↓ Conversión &amp; Colocación</h4><ul><li>Campañas impactan no-receptivos</li><li>Metas de colocación incumplidas</li></ul></div>
+        <div class="eff-card"><h4>↑ Costo Comercial (CPA)</h4><ul><li>Contactos improductivos acumulados</li><li>Presupuesto de campaña desperdiciado</li></ul></div>
+        <div class="eff-card"><h4>😤 Fatiga y deterioro NPS</h4><ul><li>Opt-outs acelerados en canales digitales</li><li>Reclamos y pérdida de confianza</li></ul></div>
+      </div>
+      <div class="tree-connector">↑ <span>efectos</span> ↑</div>
+      <div class="problem-box">
+        <h3>⚠ Baja efectividad comercial en campañas de Préstamos Personales (PP)</h3>
+        <p>El modelo actual no diferencia a quién ofrecer, por qué canal, ni cuándo contactar — todo se rige por reglas genéricas de segmento</p>
+      </div>
+      <div class="tree-connector">↓ <span>causas raíz</span> ↓</div>
+      <div class="tree-row causes">
+        <div class="cause-card"><h4>🤖 Modelo Analítico</h4><ul><li>Score mezcla propensión y canal</li><li>Sin explicabilidad (caja negra)</li><li>Targets desactualizados</li></ul></div>
+        <div class="cause-card"><h4>🗄️ Datos</h4><ul><li>Respuesta dispersa entre áreas</li><li>Sin señales de comportamiento digital</li><li>Sin historial de respuesta por canal</li></ul></div>
+        <div class="cause-card"><h4>📋 Estrategia</h4><ul><li>Reglas genéricas de canal-segmento</li><li>Sin diseño experimental A/B</li><li>Gestión reactiva, no predictiva</li></ul></div>
+        <div class="cause-card"><h4>🏛️ Gobernanza</h4><ul><li>Sin orquestador de frecuencia central</li><li>Integración parcial entre áreas CRM/Data/Canales</li></ul></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="foot-left">Confidencial · Uso Interno · Interbank</div>
+    <div class="foot-right">Motor de Decisión PP · Mayo 2026 · Slide 5</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════
+     S5 · FLUJO DEL LEAD
+════════════════════════════ -->
+<div class="slide" id="s5">
+  <div class="stripe"></div>
+  <div class="sh">
+    <div class="sh-meta">
+      <div class="sh-section">Contexto Actual · Recorrido del Lead</div>
+      <div class="sh-breadcrumb"><span>Inicio</span> / <span>Problema</span> / Contexto</div>
+    </div>
+    <h2>Desde la <em>PEA</em> hasta el cliente: ¿cómo viaja un lead en una campaña de PP?</h2>
+    <div class="sh-divider"></div>
+  </div>
+  <div class="body">
+    <div class="ibk-body">
+
+      <!-- Upstream: Riesgos scorea la PEA -->
+      <div class="funnel-strip">
+        <div class="fn-label">
+          <div class="fn-tag">Origen · Riesgos</div>
+          <div class="fn-sub">Scorea toda la población y aplica filtros</div>
+          <div class="fn-source">Fuente: Documento de Diseño PP</div>
+        </div>
+        <div class="fn-stages">
+          <div class="fn-stage">
+            <div class="fn-num">30.2 <strong>M</strong></div>
+            <div class="fn-name">PEA</div>
+            <div class="fn-desc">Población económicamente activa</div>
+          </div>
+          <div class="fn-arr"><div class="fn-pct">19%</div><div class="fn-line"></div></div>
+          <div class="fn-stage">
+            <div class="fn-num">5.7 <strong>M</strong></div>
+            <div class="fn-name">Elegibles</div>
+            <div class="fn-desc">Califican por riesgo y producto</div>
+          </div>
+          <div class="fn-arr"><div class="fn-pct">26%</div><div class="fn-line"></div></div>
+          <div class="fn-stage fn-final">
+            <div class="fn-num">~1.5 <strong>M</strong></div>
+            <div class="fn-name">Base de leads</div>
+            <div class="fn-desc">Candidatos al producto · entra a CRM</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fase 1 label -->
+      <div class="phase-lbl pl-crm">
+        <div class="pl-num">1</div>
+        <span class="pl-text">Fase 1 · Construcción de la campaña</span>
+        <span class="pl-actors">· CRM trabaja sobre la base de leads recibida</span>
+      </div>
+
+      <!-- 6-step grid -->
+      <div class="phase1-grid">
+        <div class="step-box sb1">
+          <div class="sb-dot">1</div>
+          <div class="sb-title">Recepción de leads</div>
+          <div class="sb-sub">Base de Riesgos ingresa al motor de campañas</div>
+          <div class="sb-out"><strong>~1.5 M</strong> leads candidatos</div>
+        </div>
+        <div class="flow-arr-ibk arr12">›</div>
+        <div class="step-box sb2 has-model">
+          <div class="sb-dot">2</div>
+          <div class="sb-model" title="Modelo de Propensión">M</div>
+          <div class="sb-title">Corrida de modelos</div>
+          <div class="sb-sub">Propensión y canal óptimo por lead</div>
+          <div class="sb-out"><strong>Score</strong> + canal sugerido</div>
+        </div>
+        <div class="flow-arr-ibk arr23">›</div>
+        <div class="step-box sb3 has-model-green">
+          <div class="sb-dot">3</div>
+          <div class="sb-model sb-model-green" title="Modelo de Canal Óptimo">M</div>
+          <div class="sb-title">Reglas de priorización</div>
+          <div class="sb-sub">Aplica políticas comerciales y de canal</div>
+          <div class="sb-out">Lead <strong>rankeado y ordenado</strong></div>
+        </div>
+        <div class="flow-arr-ibk arr34">›</div>
+        <div class="step-box sb4 has-branch">
+          <div class="sb-dot">4</div>
+          <div class="sb-title">Elegibilidad</div>
+          <div class="sb-sub">Excluye clientes que no deben recibir oferta</div>
+          <div class="sb-out">Universo <strong>limpio</strong></div>
+        </div>
+        <div class="flow-arr-ibk arr45">›</div>
+        <div class="step-box sb5 has-branch">
+          <div class="sb-dot">5</div>
+          <div class="sb-title">Asignación de canal</div>
+          <div class="sb-sub">Cada lead se deriva a 1 de 3 canales</div>
+          <div class="sb-out">TLV · Select · Bolsa</div>
+        </div>
+        <div class="flow-arr-ibk arr56">›</div>
+        <div class="step-box sb6">
+          <div class="sb-dot">6</div>
+          <div class="sb-title">Carga de campaña</div>
+          <div class="sb-sub">Queda registrada en el sistema</div>
+          <div class="sb-out">Campaña <strong>lista</strong> para ejecutar</div>
+        </div>
+        <!-- Branches -->
+        <div class="branch-caidas">
+          <div class="bc-title">↑ Caídas — salen del flujo</div>
+          <div class="bc-chips">
+            <span class="bc-chip">Cliente fallecido</span>
+            <span class="bc-chip">Ya tiene el producto</span>
+            <span class="bc-chip">Cruce con otro producto</span>
+          </div>
+        </div>
+        <div class="branch-canales">
+          <div class="cn-card cn-tlv"><span class="cn-name">TLV</span><div class="cn-desc">Buena ejecución y alta contactabilidad</div></div>
+          <div class="cn-card cn-sel"><span class="cn-name">Select</span><div class="cn-desc">Clientes carterizados con gestor</div></div>
+          <div class="cn-card cn-bol"><span class="cn-name">Bolsa</span><div class="cn-desc">No califica para TLV ni Select</div></div>
+        </div>
+      </div>
+
+      <!-- Day separator -->
+      <div class="day-sep">
+        <div class="day-badge">⏱ Día siguiente — el control pasa a Targeting · CRM ya no interviene</div>
+      </div>
+
+      <!-- Fase 2 label -->
+      <div class="phase-lbl pl-exec">
+        <div class="pl-num">2</div>
+        <span class="pl-text">Fase 2 · Ejecución y comunicaciones</span>
+        <span class="pl-actors">· Targeting selecciona el público y Journey lo activa</span>
+      </div>
+
+      <!-- Fase 2 flow -->
+      <div class="phase2-flow">
+        <div class="f2-step f2-targeting">
+          <div class="f2-dot">7</div>
+          <div class="f2-title">Targeting selecciona el público</div>
+          <div class="f2-desc">Aplica <strong>consentimiento</strong> del cliente, límites de frecuencia y exclusiones vigentes. Decide quién recibe la comunicación.</div>
+          <div class="f2-actor">Targeting</div>
+        </div>
+        <div class="f2-arrow">›</div>
+        <div class="f2-step f2-journey">
+          <div class="f2-dot">8</div>
+          <div class="f2-title">Activación del Journey</div>
+          <div class="f2-desc">Se activa por canal. Cada journey tiene <strong>reglas propias</strong> e independientes.</div>
+          <div class="f2-actor">Journey</div>
+        </div>
+        <div class="f2-arrow">›</div>
+        <div class="j-pills-box">
+          <div class="jb-title">Cada Journey define sus propias reglas</div>
+          <div class="j-pill"><strong>Priorización</strong><span>Orden de atención de leads</span></div>
+          <div class="j-pill"><strong>Grupos de Ejecución</strong><span>Agrupación operativa</span></div>
+          <div class="j-pill"><strong>Políticas de Toques</strong><span>Frecuencia y espaciado</span></div>
+          <div class="j-pill"><strong>Medios</strong><span>Call · SMS · App · Email</span></div>
+          <div class="j-note">TLV, Select y Bolsa pueden tener journeys distintos con criterios propios.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+  <div class="foot">
+    <div class="foot-left">Confidencial · Uso Interno · Interbank</div>
+    <div class="foot-right">Motor de Decisión PP · Mayo 2026 · Slide 6</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════
+     S6 · AS IS / TO BE
+════════════════════════════ -->
+<div class="slide" id="s6">
+  <div class="stripe"></div>
+  <div class="sh">
+    <div class="sh-meta">
+      <div class="sh-section">04 · Propuesta de Solución</div>
+      <div class="sh-breadcrumb"><span>Inicio</span> / <span>Problema</span> / Solución</div>
+    </div>
+    <h2>De un score único con reglas manuales a una <em>arquitectura de decisión modular</em> por pregunta de negocio</h2>
+    <div class="sh-divider"></div>
+  </div>
+  <div class="body">
+    <div class="vs-wrap">
+      <div class="vs-col">
+        <div class="vs-head as"><h3>🔴 Situación Actual — AS IS</h3><p>Score único · Reglas manuales · Sin medición de incrementalidad</p></div>
+        <div class="vs-item as"><span class="vi">✗</span><div class="vt"><strong>Score mezclado:</strong> propensión al producto y canal combinados — baja precisión en ambas dimensiones.</div></div>
+        <div class="vs-item as"><span class="vi">✗</span><div class="vt"><strong>Canal por regla:</strong> mismo canal para todo un segmento, sin considerar comportamiento individual del cliente.</div></div>
+        <div class="vs-item as"><span class="vi">✗</span><div class="vt"><strong>Caja negra:</strong> el modelo es indefendible en comités de dirección. Sin SHAP ni variables reportables.</div></div>
+        <div class="vs-item as"><span class="vi">✗</span><div class="vt"><strong>Sin A/B testing:</strong> imposible separar colocación incremental de colocación orgánica.</div></div>
+        <div class="vs-item as"><span class="vi">✗</span><div class="vt"><strong>Sin orquestador:</strong> el cliente puede recibir impactos simultáneos en todos los canales sin control de presión.</div></div>
+      </div>
+      <div class="vs-col">
+        <div class="vs-head to"><h3>🟢 Estado Propuesto — TO BE</h3><p>3 capas de modelos · Canal por cliente · Medición real de incrementalidad</p></div>
+        <div class="vs-item to"><span class="vi">✓</span><div class="vt"><strong>Capa 1 — Propensión pura:</strong> score limpio de intención de compra de PP, separado de la lógica de canal.</div></div>
+        <div class="vs-item to"><span class="vi">✓</span><div class="vt"><strong>Capa 2 — Canal primario:</strong> P(Venta ∩ Contacto) calculado por separado para Televentas y Digital.</div></div>
+        <div class="vs-item to"><span class="vi">✓</span><div class="vt"><strong>Capa 3 — Sub-canal digital:</strong> modelo específico para cada sub-canal (HTML, SMS, Push, In-App, Pauta).</div></div>
+        <div class="vs-item to"><span class="vi">✓</span><div class="vt"><strong>SHAP / explicabilidad:</strong> top-5 variables por cliente, reportables en cualquier comité directivo.</div></div>
+        <div class="vs-item to"><span class="vi">✓</span><div class="vt"><strong>Orquestador:</strong> control de consentimiento, presión de contacto y cooldown post-rechazo por cliente.</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="foot-left">Confidencial · Uso Interno · Interbank</div>
+    <div class="foot-right">Motor de Decisión PP · Mayo 2026 · Slide 7</div>
+  </div>
+</div>
+
+<!-- SVG symbol — person icon (usado en S8) -->
+<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <defs>
+    <symbol id="p" viewBox="0 0 12 16">
+      <circle cx="6" cy="4.5" r="3.5" fill="currentColor"/>
+      <path d="M.5 15.5c0-3.04 2.46-5.5 5.5-5.5s5.5 2.46 5.5 5.5" fill="currentColor"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ════════════════════════════
+     S7 · ROL DE LOS MODELOS
+════════════════════════════ -->
+<div class="slide" id="s7">
+  <div class="stripe"></div>
+  <div class="sh">
+    <div class="sh-meta">
+      <div class="sh-section">Contexto · Intervención de Modelos</div>
+      <div class="sh-breadcrumb"><span>Inicio</span> / <span>Contexto</span> / Modelos</div>
+    </div>
+    <h2>¿A quién le ofrecemos y <em>por qué canal</em> llegamos? El rol de los modelos</h2>
+    <div class="sh-divider"></div>
+  </div>
+  <div class="body" style="gap:10px">
+    <div class="s2-context">
+      <div class="s2-ctx-item"><div class="s2-ctx-dot"></div><span>Modelos <strong>ya en producción</strong></span></div>
+      <div class="s2-ctx-div"></div>
+      <div class="s2-ctx-item"><div class="s2-ctx-dot"></div><span>Mejora el <strong>diseño técnico</strong>, no el flujo general</span></div>
+      <div class="s2-ctx-div"></div>
+      <div class="s2-ctx-item"><div class="s2-ctx-dot"></div><span>Objetivo: <strong>mayor efectividad de venta</strong></span></div>
+    </div>
+    <div class="models-grid">
+      <!-- Modelo 1: Propensión -->
+      <div class="model-card mc-prop">
+        <div class="mc-hd">
+          <div class="mc-hd-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round">
+              <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="white" stroke="none"/>
+              <line x1="12" y1="3" x2="12" y2="7"/><line x1="12" y1="17" x2="12" y2="21"/>
+              <line x1="3" y1="12" x2="7" y2="12"/><line x1="17" y1="12" x2="21" y2="12"/>
+            </svg>
+          </div>
+          <div class="mc-hd-info">
+            <div class="mc-hd-eyebrow">Modelo 1 · Paso 2 del flujo</div>
+            <div class="mc-hd-name">Propensión al Producto</div>
+          </div>
+          <div class="mc-hd-step">2</div>
+        </div>
+        <div class="mc-bd">
+          <div class="mc-q">Rankear los ~1.5 M leads por probabilidad de compra de PP</div>
+          <div class="mc-pipe">
+            <div class="mc-pn mc-pn-in"><div class="mc-pn-lbl">Entrada</div><div class="mc-pn-main">~1.5 M leads</div><div class="mc-pn-sub">sin orden definido</div></div>
+            <div class="mc-pipe-arr">→</div>
+            <div class="mc-pn mc-pn-model"><div class="mc-pn-lbl">Modelo ML</div><div class="mc-pn-main">Propensión</div><div class="mc-pn-sub">score por cliente</div></div>
+            <div class="mc-pipe-arr">→</div>
+            <div class="mc-pn mc-pn-out"><div class="mc-pn-lbl">Salida</div><div class="mc-pn-main">Leads rankeados</div><div class="mc-pn-sub">top → menor score</div></div>
+          </div>
+          <div class="mc-compare">
+            <div class="mc-cmp-col mc-cmp-before"><div class="mc-cmp-lbl">⚠ Sin modelo</div><div class="mc-cmp-txt">Se contacta a todos por igual — sin saber quién tiene más chances de comprar</div></div>
+            <div class="mc-cmp-div">→</div>
+            <div class="mc-cmp-col mc-cmp-after"><div class="mc-cmp-lbl">✓ Con modelo</div><div class="mc-cmp-txt">Primero los de <strong>mayor score</strong> — esfuerzo comercial donde más vale</div></div>
+          </div>
+          <div class="mc-chips"><span class="mc-chip">Score de propensión</span><span class="mc-chip">Ranking de leads</span><span class="mc-chip">Umbral de corte</span></div>
+        </div>
+      </div>
+      <!-- Modelo 2: Canal Óptimo -->
+      <div class="model-card mc-canal">
+        <div class="mc-hd">
+          <div class="mc-hd-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="18" r="2"/><circle cx="4" cy="6" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="20" cy="6" r="2"/>
+              <line x1="12" y1="16" x2="4" y2="8"/><line x1="12" y1="16" x2="12" y2="8"/><line x1="12" y1="16" x2="20" y2="8"/>
+            </svg>
+          </div>
+          <div class="mc-hd-info">
+            <div class="mc-hd-eyebrow">Modelo 2 · Paso 3 del flujo</div>
+            <div class="mc-hd-name">Canal Óptimo</div>
+          </div>
+          <div class="mc-hd-step">3</div>
+        </div>
+        <div class="mc-bd">
+          <div class="mc-q">Asignar a cada lead el canal con más probabilidad de contacto efectivo</div>
+          <div class="mc-pipe">
+            <div class="mc-pn mc-pn-in"><div class="mc-pn-lbl">Entrada</div><div class="mc-pn-main">Lead elegible</div><div class="mc-pn-sub">perfil único de cliente</div></div>
+            <div class="mc-pipe-arr">→</div>
+            <div class="mc-pn mc-pn-model"><div class="mc-pn-lbl">Modelo ML</div><div class="mc-pn-main">Canal Óptimo</div><div class="mc-pn-sub">contactabilidad</div></div>
+            <div class="mc-pipe-arr">→</div>
+            <div class="mc-pn mc-pn-out"><div class="mc-pn-lbl">Salida</div><div class="mc-pn-main">Canal asignado</div><div class="mc-pn-sub">TLV · Select · Bolsa</div></div>
+          </div>
+          <div class="mc-compare">
+            <div class="mc-cmp-col mc-cmp-before"><div class="mc-cmp-lbl">⚠ Sin modelo</div><div class="mc-cmp-txt">Canal asignado por reglas fijas, sin considerar el perfil ni la contactabilidad del cliente</div></div>
+            <div class="mc-cmp-div">→</div>
+            <div class="mc-cmp-col mc-cmp-after"><div class="mc-cmp-lbl">✓ Con modelo</div><div class="mc-cmp-txt">Canal elegido por <strong>mayor tasa de éxito</strong> — menos rebotes, más eficiencia</div></div>
+          </div>
+          <div class="mc-chips"><span class="mc-chip">Canal asignado</span><span class="mc-chip">Prob. de contacto</span><span class="mc-chip">Prioridad de medio</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="flow-callout">
+      <div class="fc-blk sm">
+        <div class="fc-label">Posición en el flujo</div>
+        <div class="flow-mini">
+          <span class="fm-step">PEA</span><span class="fm-arr">›</span><span class="fm-step">Riesgos</span><span class="fm-arr">›</span>
+          <span class="fm-step hi">Propensión</span><span class="fm-arr">›</span><span class="fm-step hi">Canal Óptimo</span><span class="fm-arr">›</span>
+          <span class="fm-step">Elegibles</span><span class="fm-arr">›</span><span class="fm-step">Journey</span>
+        </div>
+      </div>
+      <div class="fc-div"></div>
+      <div class="fc-blk">
+        <div class="fc-label">Objetivo</div>
+        <div class="fc-text">Oferta al <strong>cliente correcto</strong>, por el <strong>canal correcto</strong> — mayor efectividad de venta y eficiencia operativa.</div>
+      </div>
+      <div class="fc-div"></div>
+      <div class="fc-blk sm">
+        <div class="fc-label">Alcance</div>
+        <div class="fc-text">Mejora del <strong>diseño técnico</strong>.<br>El flujo general no cambia.</div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="foot-left">Confidencial · Uso Interno · Interbank</div>
+    <div class="foot-right">Motor de Decisión PP · Mayo 2026 · Slide 8</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════
+     S8 · ORGANIZACIÓN DEL EQUIPO
+════════════════════════════ -->
+<div class="slide" id="s8">
+  <div class="stripe"></div>
+  <div class="sh">
+    <div class="sh-meta">
+      <div class="sh-section">Contexto · Skill of Work · ML Chapter</div>
+      <div class="sh-breadcrumb"><span>Inicio</span> / <span>Contexto</span> / Equipo</div>
+    </div>
+    <h2>De <em>11 roles dispersos</em> a 4 skills consolidadas en un ML Chapter integrado al negocio</h2>
+    <div class="sh-divider"></div>
+  </div>
+  <div class="body" style="gap:8px">
+    <div class="s3-compare">
+      <!-- ANTES -->
+      <div class="s3-antes">
+        <div class="s3-panel-lbl s3-lbl-antes">Antes</div>
+        <div class="s3-antes-inner">
+          <div class="s3-antes-tag">Silos</div>
+          <div class="s3-antes-kpi">
+            <div class="s3-antes-kpi-num">11</div>
+            <div class="s3-antes-kpi-lbl">roles dispersos<br><span>con responsabilidades superpuestas</span></div>
+          </div>
+          <div class="s3-roles-grid">
+            <div class="s3-role"><svg class="ico-p"><use href="#p"/></svg><span>Data Scientist</span></div>
+            <div class="s3-role"><svg class="ico-p"><use href="#p"/></svg><span>ML Engineer</span></div>
+            <div class="s3-role"><svg class="ico-p"><use href="#p"/></svg><span>Model Risk Monit.</span></div>
+            <div class="s3-role"><svg class="ico-p"><use href="#p"/></svg><span>Gobierno de Datos</span></div>
+            <div class="s3-role"><svg class="ico-p"><use href="#p"/></svg><span>Business Analytics</span></div>
+            <div class="s3-role"><svg class="ico-p"><use href="#p"/></svg><span>QA</span></div>
+            <div class="s3-role"><svg class="ico-p"><use href="#p"/></svg><span>Visual Analytics</span></div>
+            <div class="s3-role"><svg class="ico-p"><use href="#p"/></svg><span>Model Validator</span></div>
+            <div class="s3-role"><svg class="ico-p"><use href="#p"/></svg><span>Operaciones</span></div>
+            <div class="s3-role"><svg class="ico-p"><use href="#p"/></svg><span>Data Engineer</span></div>
+            <div class="s3-role"><svg class="ico-p"><use href="#p"/></svg><span>Data Analyst</span></div>
+          </div>
+          <div class="s3-antes-pains">
+            <div class="s3-pain"><span class="s3-pain-x">✗</span> Sin sponsorship común</div>
+            <div class="s3-pain"><span class="s3-pain-x">✗</span> Sin ceremonias multi‑perfil</div>
+            <div class="s3-pain"><span class="s3-pain-x">✗</span> Sin ownership por modelo</div>
+          </div>
+          <div class="s3-antes-foot">ACOE aislado del negocio</div>
+        </div>
+      </div>
+      <!-- ARROW -->
+      <div class="s3-arrow-col">
+        <div class="s3-arrow-kpi">
+          <span class="k1">11</span>
+          <span class="k-arrow">↓</span>
+          <span class="k2">4</span>
+        </div>
+        <div class="s3-arrow-kpi-sub">skills core</div>
+        <div class="s3-arrow-lbl">Consolidación<br>+ trabajo<br>cooperativo</div>
+      </div>
+      <!-- AHORA -->
+      <div class="s3-ahora">
+        <div class="s3-panel-lbl s3-lbl-ahora">Ahora</div>
+        <div class="s3-ahora-inner">
+          <div class="s3-ahora-tag">ML Chapter</div>
+          <!-- Lane 1: Usuarios -->
+          <div class="s3-lane lane-usr">
+            <div class="s3-lane-lbl">
+              <div class="lbl-pre">demanda</div>
+              <div class="lbl-name">Usuarios</div>
+              <div class="lbl-count">4 dominios</div>
+              <div class="lbl-sub">consumen modelos</div>
+            </div>
+            <div class="s3-lane-content">
+              <div class="s3-dom-chip"><div class="s3-dom-chip-icons"><svg class="ico-p"><use href="#p"/></svg><svg class="ico-p"><use href="#p"/></svg></div><div class="s3-dom-chip-txt"><div class="s3-dom-chip-name">Retail</div><div class="s3-dom-chip-sub">Crédito · Originación</div></div></div>
+              <div class="s3-dom-chip"><div class="s3-dom-chip-icons"><svg class="ico-p"><use href="#p"/></svg><svg class="ico-p"><use href="#p"/></svg></div><div class="s3-dom-chip-txt"><div class="s3-dom-chip-name">Riesgos</div><div class="s3-dom-chip-sub">Score · Fraude</div></div></div>
+              <div class="s3-dom-chip"><div class="s3-dom-chip-icons"><svg class="ico-p"><use href="#p"/></svg><svg class="ico-p"><use href="#p"/></svg></div><div class="s3-dom-chip-txt"><div class="s3-dom-chip-name">Marketing</div><div class="s3-dom-chip-sub">Propensión · NBA</div></div></div>
+              <div class="s3-dom-chip"><div class="s3-dom-chip-icons"><svg class="ico-p"><use href="#p"/></svg><svg class="ico-p"><use href="#p"/></svg></div><div class="s3-dom-chip-txt"><div class="s3-dom-chip-name">CRM</div><div class="s3-dom-chip-sub">Churn · LTV</div></div></div>
+            </div>
+          </div>
+          <div class="s3-flow-arrows"><span class="fa">↓</span><span class="fa">↓</span><span class="fa">↓</span><span class="fa">↓</span></div>
+          <!-- Lane 2: ML Chapter -->
+          <div class="s3-lane lane-chap">
+            <div class="s3-lane-lbl">
+              <div class="lbl-pre">capacidad</div>
+              <div class="lbl-name">ML<br>Chapter</div>
+              <div class="lbl-count">4 skills · 11 p.</div>
+              <div class="lbl-sub">ACOE integrado</div>
+            </div>
+            <div class="s3-lane-content">
+              <div class="s3-chapter-card">
+                <div class="s3-chap-badge2">
+                  <div class="b-eyebrow">Hub</div>
+                  <div class="b-acoe">ACOE</div>
+                  <div class="b-int">integrado</div>
+                </div>
+                <div class="s3-chap-profiles2">
+                  <div class="s3-chap-prof2 p-ba">
+                    <div class="s3-chap-prof2-num">3</div>
+                    <div class="s3-chap-prof2-icons"><svg class="ico-p"><use href="#p"/></svg><svg class="ico-p"><use href="#p"/></svg></div>
+                    <div class="s3-chap-prof2-lbl">Business Analytics</div>
+                    <div class="s3-chap-prof2-role">qué construir</div>
+                    <div class="s3-chap-prof2-from">← BA · Visual · D. Analyst</div>
+                  </div>
+                  <div class="s3-chap-prof2 p-ds">
+                    <div class="s3-chap-prof2-num">3</div>
+                    <div class="s3-chap-prof2-icons"><svg class="ico-p"><use href="#p"/></svg><svg class="ico-p"><use href="#p"/></svg></div>
+                    <div class="s3-chap-prof2-lbl">Data Scientist</div>
+                    <div class="s3-chap-prof2-role">modelamiento</div>
+                    <div class="s3-chap-prof2-from">← DS · M. Validator · Risk</div>
+                  </div>
+                  <div class="s3-chap-prof2 p-ops">
+                    <div class="s3-chap-prof2-num">3</div>
+                    <div class="s3-chap-prof2-icons"><svg class="ico-p"><use href="#p"/></svg><svg class="ico-p"><use href="#p"/></svg></div>
+                    <div class="s3-chap-prof2-lbl">MLOps Engineer</div>
+                    <div class="s3-chap-prof2-role">producción</div>
+                    <div class="s3-chap-prof2-from">← ML Eng · QA · Operac.</div>
+                  </div>
+                  <div class="s3-chap-prof2 p-de">
+                    <div class="s3-chap-prof2-num">2</div>
+                    <div class="s3-chap-prof2-icons"><svg class="ico-p"><use href="#p"/></svg><svg class="ico-p"><use href="#p"/></svg></div>
+                    <div class="s3-chap-prof2-lbl">Data Engineer</div>
+                    <div class="s3-chap-prof2-role">infraestructura</div>
+                    <div class="s3-chap-prof2-from">← DE · Gob. de Datos</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="s3-flow-arrows"><span class="fa">↓</span><span class="fa">↓</span><span class="fa">↓</span><span class="fa">↓</span></div>
+          <!-- Lane 3: Negocio -->
+          <div class="s3-lane lane-neg">
+            <div class="s3-lane-lbl">
+              <div class="lbl-pre">activación</div>
+              <div class="lbl-name">Negocio</div>
+              <div class="lbl-count">2 frentes</div>
+              <div class="lbl-sub">canales y comercial</div>
+            </div>
+            <div class="s3-lane-content">
+              <div class="s3-neg-chip"><div class="s3-neg-chip-icons"><svg class="ico-p"><use href="#p"/></svg><svg class="ico-p"><use href="#p"/></svg></div><div class="s3-neg-chip-txt"><div class="s3-neg-chip-name">Canales</div><div class="s3-neg-chip-sub">CC · App · Tienda</div></div></div>
+              <div class="s3-neg-chip"><div class="s3-neg-chip-icons"><svg class="ico-p"><use href="#p"/></svg><svg class="ico-p"><use href="#p"/></svg></div><div class="s3-neg-chip-txt"><div class="s3-neg-chip-name">Negocio comercial</div><div class="s3-neg-chip-sub">Ventas · Campañas</div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Forma de trabajo -->
+    <div class="s3-ways">
+      <div class="s3-ways-lbl">
+        <span class="s3-ways-eyebrow">Forma de trabajo cooperativa</span>
+        <span class="s3-ways-title">+ Reconquista</span>
+      </div>
+      <div class="s3-ways-list">
+        <div class="s3-way">
+          <div class="s3-way-ico"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l3-3 3 2 4-5"/><circle cx="12" cy="7" r="1.3"/><path d="M2 14h12"/></svg></div>
+          <div class="s3-way-txt"><div class="s3-way-h">Sponsorship ejecutivo</div><div class="s3-way-s">C‑level y gerencias del negocio respaldan al Chapter; agenda y prioridades alineadas.</div><div class="s3-way-tag">C‑Level · Gerencias</div></div>
+        </div>
+        <div class="s3-way">
+          <div class="s3-way-ico"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="5" r="1.6"/><circle cx="11" cy="5" r="1.6"/><circle cx="8" cy="10" r="1.6"/><path d="M5 7v1.5M11 7v1.5M8 12v1.5"/><rect x="2" y="13" width="12" height="1.5" rx=".5"/></svg></div>
+          <div class="s3-way-txt"><div class="s3-way-h">Ceremonias multi‑perfil</div><div class="s3-way-s">Reuniones con BA · DS · MLOps · DE · Negocio para validar cada modelo desde todos los frentes.</div><div class="s3-way-tag">Refinement · Review · Demo</div></div>
+        </div>
+        <div class="s3-way">
+          <div class="s3-way-ico"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M6 8l2 2 4-4"/></svg></div>
+          <div class="s3-way-txt"><div class="s3-way-h">Ownership por modelo</div><div class="s3-way-s">Cada modelo tiene un DS responsable, un MLOps asignado y un BA que define el KPI de negocio.</div><div class="s3-way-tag">Accountable end-to-end</div></div>
+        </div>
+      </div>
+    </div>
+    <!-- Benefits strip -->
+    <div class="s3-benefits">
+      <div class="s3-ben s3-bi-blue"><div class="s3-ben-plus"><svg viewBox="0 0 16 16"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg></div><div class="s3-ben-txt"><span class="s3-ben-title">Velocidad</span><span class="s3-ben-sub">de entrega de modelos</span></div></div>
+      <div class="s3-ben s3-bi-teal"><div class="s3-ben-plus"><svg viewBox="0 0 16 16"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg></div><div class="s3-ben-txt"><span class="s3-ben-title">Calidad</span><span class="s3-ben-sub">técnica y de negocio</span></div></div>
+      <div class="s3-ben s3-bi-amber"><div class="s3-ben-plus"><svg viewBox="0 0 16 16"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg></div><div class="s3-ben-txt"><span class="s3-ben-title">Alineación</span><span class="s3-ben-sub">con objetivos comerciales</span></div></div>
+      <div class="s3-ben s3-bi-green"><div class="s3-ben-plus"><svg viewBox="0 0 16 16"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg></div><div class="s3-ben-txt"><span class="s3-ben-title">Sostenibilidad</span><span class="s3-ben-sub">del modelo en producción</span></div></div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="foot-left">Confidencial · Uso Interno · Interbank</div>
+    <div class="foot-right">Motor de Decisión PP · Mayo 2026 · Slide 9</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════
+     S9 · MOTOR DE DECISIÓN
+════════════════════════════ -->
+<div class="slide" id="s9">
+  <div class="stripe"></div>
+  <div class="sh">
+    <div class="sh-meta">
+      <div class="sh-section">04 · Motor de Decisión</div>
+      <div class="sh-breadcrumb"><span>Solución</span> / Arquitectura</div>
+    </div>
+    <h2>Tres capas de modelos responden <em>tres preguntas de negocio</em> distintas en secuencia</h2>
+    <div class="sh-divider"></div>
+  </div>
+  <div class="body">
+    <div class="motor">
+
+      <div class="motor-row">
+        <div class="motor-lbl"><div class="ml-n">0</div><div class="ml-t">Universo</div></div>
+        <div class="motor-boxes">
+          <div class="mbox mbox-base" style="text-align:center">
+            <h4>📋 Base de Clientes Potenciales PP</h4>
+            <p>Segmento Masivos con capacidad de pago estimada — clientes y no-clientes homologados</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="motor-hint"><span class="arr">▼</span> <span style="color:var(--blue)">Capa 1 · ¿Quién es propenso a tomar un PP?</span></div>
+
+      <div class="motor-row">
+        <div class="motor-lbl" style="color:var(--blue)"><div class="ml-n" style="color:rgba(0,87,229,.3)">1</div><div class="ml-t">Propensión</div></div>
+        <div class="motor-boxes">
+          <div class="mbox mbox-1" style="flex:2">
+            <h4 style="color:var(--blue)">🎯 Modelo de Propensión Pura al Producto (PP)</h4>
+            <p>¿Cuál es la probabilidad de que este cliente tome un PP? · Score libre de contaminación de canal</p>
+            <p style="font-size:9.5px;margin-top:2px;color:var(--text-3)">Variables: perfil financiero · historial de productos · comportamiento transaccional · riesgo crediticio</p>
+            <div style="display:flex;gap:7px;margin-top:4px;flex-wrap:wrap">
+              <span class="tag t-blue">score_propension_PP</span>
+              <span class="tag t-blue">Score Acotado (cliente activo)</span>
+              <span class="tag t-blue">Score Ampliado (no cliente)</span>
+            </div>
+          </div>
+          <div class="mbox mbox-base" style="flex:1">
+            <h4 style="font-size:11px;color:var(--text-2)">Homologación de segmentos</h4>
+            <p>Función que unifica CE y NCE en escala común para comparación directa.</p>
+            <p style="font-size:9.5px;margin-top:4px;color:var(--text-3)">Salida: ranking de elegibles &gt; umbral mínimo → pasa a Capa 2</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="motor-hint"><span class="arr">▼</span> <span style="color:var(--amber)">Capa 2 · ¿Por qué canal tiene mayor probabilidad de contacto y venta?</span> <span style="margin-left:auto;color:var(--red);font-size:9.5px">Score bajo → excluir ✗</span></div>
+
+      <div class="motor-row">
+        <div class="motor-lbl" style="color:var(--amber)"><div class="ml-n" style="color:rgba(196,118,0,.3)">2</div><div class="ml-t">Canal</div></div>
+        <div class="motor-boxes">
+          <div class="mbox mbox-2a">
+            <h4 style="color:var(--amber)">📞 Televentas (TLV)</h4>
+            <p>P(Venta PP ∩ Contacto efectivo | llamada)</p>
+            <p style="font-size:9.5px;color:var(--text-3);margin-top:2px">Llamadas atendidas · horario · teléfono válido</p>
+            <span class="tag t-amber" style="margin-top:4px">score_TLV</span>
+          </div>
+          <div class="mbox mbox-2b">
+            <h4 style="color:var(--green)">📱 Digital (DIG)</h4>
+            <p>P(Venta PP ∩ Contacto efectivo | digital)</p>
+            <p style="font-size:9.5px;color:var(--text-3);margin-top:2px">Uso app · login reciente · opt-in · clics previos</p>
+            <span class="tag t-green" style="margin-top:4px">score_DIG</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="motor-hint"><span class="arr">▼</span> <span style="color:var(--purple)">Capa 3 · Si score_DIG &gt; score_TLV → ¿Qué sub-canal digital tiene mayor ROI?</span></div>
+
+      <div class="motor-row">
+        <div class="motor-lbl" style="color:var(--purple)"><div class="ml-n" style="color:rgba(109,40,217,.3)">3</div><div class="ml-t">Sub-canal</div></div>
+        <div class="motor-boxes">
+          <div class="mbox mbox-3"><h4 style="color:var(--purple)">📧 HTML</h4><span class="tag t-purple">score_html</span></div>
+          <div class="mbox mbox-3"><h4 style="color:var(--purple)">💬 SMS</h4><span class="tag t-purple">score_sms</span></div>
+          <div class="mbox mbox-3"><h4 style="color:var(--purple)">🔔 Push</h4><span class="tag t-purple">score_push</span></div>
+          <div class="mbox mbox-3"><h4 style="color:var(--purple)">📲 In-App</h4><span class="tag t-purple">score_inapp</span></div>
+          <div class="mbox mbox-3"><h4 style="color:var(--purple)">📣 Pauta</h4><span class="tag t-purple">score_pauta</span></div>
+        </div>
+      </div>
+
+      <div class="motor-hint" style="font-size:9.5px">
+        <span>→ Se asigna el sub-canal de mayor score · Restricciones: opt-in vigente · frecuencia máxima · cooldown post-rechazo</span>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="foot-left">Confidencial · Uso Interno · Interbank</div>
+    <div class="foot-right">Motor de Decisión PP · Mayo 2026 · Slide 10</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════
+     S10 · DISEÑO ANALÍTICO
+════════════════════════════ -->
+<div class="slide" id="s10">
+  <div class="stripe"></div>
+  <div class="sh">
+    <div class="sh-meta">
+      <div class="sh-section">04 · Diseño Analítico</div>
+      <div class="sh-breadcrumb"><span>Solución</span> / Modelado</div>
+    </div>
+    <h2>Dos alternativas de modelado para <em>Televentas, HTML y SMS</em> — elegir según disponibilidad de datos</h2>
+    <div class="sh-divider"></div>
+  </div>
+  <div class="body">
+    <div class="da-grid">
+      <div class="da-col">
+        <div class="da-hdr bl"><h3>Diseño A — Dos Modelos Separados</h3><p>Segmenta entre Clientes Existentes (CE) y No Clientes (NCE)</p></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1">
+          <div class="da-box amber">
+            <div class="dl" style="color:var(--amber)">CE — Cliente Existente</div>
+            <p><strong style="color:var(--text-1)">P(VENTA | CE)</strong><br>Probabilidad de venta dado historial con el banco. Score Calibrado → priorización directa.</p>
+          </div>
+          <div class="da-box blue">
+            <div class="dl" style="color:var(--blue)">NCE — No Cliente</div>
+            <p><strong style="color:var(--text-1)">P(CE | GESTIÓN)</strong><br>Probabilidad de conversión del prospecto tras la gestión comercial.</p>
+          </div>
+        </div>
+        <div class="da-note" style="border-color:var(--blue)">
+          <strong style="color:var(--text-1)">✓ Ventaja:</strong> mayor precisión al separar CE vs. NCE.<br>
+          <strong style="color:var(--text-1)">⚠ Requiere:</strong> masa de datos suficiente en ambos segmentos para estabilidad del modelo.
+        </div>
+      </div>
+      <div class="da-col">
+        <div class="da-hdr gr"><h3>Diseño B — Modelo Único Homologado</h3><p>Un modelo unificado con función de homologación de segmentos</p></div>
+        <div style="flex:1;padding:14px;border-radius:8px;background:var(--green-dim);border:1px solid rgba(0,135,90,.18)">
+          <div class="dl" style="color:var(--green);margin-bottom:8px">Score Calibrado + Score de Contacto</div>
+          <p style="font-size:11.5px;color:var(--text-2);line-height:1.65">
+            Un modelo predice la probabilidad de venta, calibrado para comparar clientes y no-clientes mediante la <strong style="color:var(--text-1)">función de homologación</strong>.<br><br>
+            Se complementa con un <strong style="color:var(--text-1)">Score de Contacto</strong> que predice qué canal tiene mayor probabilidad de contacto efectivo.<br><br>
+            El sistema compara los scores y aplica la <strong style="color:var(--text-1)">jerarquía de costos</strong> para la decisión final de canal.
+          </p>
+        </div>
+        <div class="da-note" style="border-color:var(--green)">
+          <strong style="color:var(--text-1)">✓ Ventaja:</strong> menor complejidad operativa y costo de mantenimiento.<br>
+          <strong style="color:var(--text-1)">✓ Recomendado para:</strong> fase inicial o cuando los datos son limitados.
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="foot-left">Confidencial · Uso Interno · Interbank</div>
+    <div class="foot-right">Motor de Decisión PP · Mayo 2026 · Slide 11</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════
+     S11 · GAP CUADRANTE
+════════════════════════════ -->
+<div class="slide" id="s11">
+  <div class="stripe"></div>
+  <div class="sh">
+    <div class="sh-meta">
+      <div class="sh-section">04 · Variable Decisora</div>
+      <div class="sh-breadcrumb"><span>Solución</span> / GAP Competitivo</div>
+    </div>
+    <h2>El <em>GAP competitivo</em> determina la estrategia de contacto individual</h2>
+    <div class="insight"><strong>Definición:</strong> GAP = Score Ampliado − Score Acotado · Mide la diferencia entre el apetito del cliente por el sistema financiero y su afinidad con Interbank en particular.</div>
+    <div class="sh-divider"></div>
+  </div>
+  <div class="body">
+    <div class="gap-wrap">
+      <div style="display:flex;flex-direction:column;gap:0;position:relative">
+        <div style="font-size:8px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;text-align:center;padding-bottom:4px">Afinidad con Interbank (Score Acotado) →</div>
+        <div class="quad-container" style="flex:1">
+          <div class="quad-row" style="flex:1">
+            <div class="q q-gold">
+              <h5 style="color:var(--gold)">💡 Oportunidad Directa</h5>
+              <p>Alto vínculo con Interbank, bajo apetito externo. Campaña persuasiva con beneficios exclusivos banco.</p>
+              <span class="tag t-amber q-tag">Alto Acotado · Bajo Ampliado</span>
+            </div>
+            <div class="q q-blue">
+              <h5 style="color:var(--navy)">🏆 Priorizar Canal de Mayor ROI</h5>
+              <p>Alta afinidad y activo en el mercado. Competencia alta. Asignar el canal de mayor score ponderado.</p>
+              <span class="tag t-blue q-tag">Alto Acotado · Alto Ampliado</span>
+            </div>
+          </div>
+          <div class="quad-row" style="flex:1">
+            <div class="q q-red">
+              <h5 style="color:var(--red)">🚫 No Contactar / Reactivo</h5>
+              <p>Baja afinidad y bajo apetito. Alto riesgo de rechazo, fatiga y reclamo. Excluir de campaña activa.</p>
+              <span class="tag t-red q-tag">Bajo Acotado · Bajo Ampliado</span>
+            </div>
+            <div class="q q-amber">
+              <h5 style="color:var(--amber)">🔍 Revisar Oferta y Canal</h5>
+              <p>Activo en el sistema pero sin vínculo con Interbank. Evaluar si la propuesta de valor es suficientemente competitiva.</p>
+              <span class="tag t-amber q-tag">Bajo Acotado · Alto Ampliado</span>
+            </div>
+          </div>
+          <div class="quad-x">Apetito por el Sistema Financiero (Score Ampliado) →</div>
+        </div>
+      </div>
+      <div class="gap-rules">
+        <div class="sec-lbl">Reglas de decisión por cuadrante</div>
+        <div class="gap-rule" style="border-color:var(--navy)">
+          <h5 style="color:var(--navy)">Alto + Alto → Asignar canal de mayor valor esperado (score máx)</h5>
+          <p>Competencia activa. Usar la jerarquía de score para asignar el canal de mayor ROI. Oferta competitiva.</p>
+        </div>
+        <div class="gap-rule" style="border-color:var(--gold)">
+          <h5 style="color:var(--gold)">Alto + Bajo → Oportunidad de campaña interna</h5>
+          <p>El cliente confía en Interbank. Campaña directa destacando beneficios exclusivos de la relación con el banco.</p>
+        </div>
+        <div class="gap-rule" style="border-color:var(--amber)">
+          <h5 style="color:var(--amber)">Bajo + Alto → Revisar propuesta y canal</h5>
+          <p>Activo en el mercado pero sin fidelización. Evaluar competitividad de la oferta antes de invertir en contacto.</p>
+        </div>
+        <div class="gap-rule" style="border-color:var(--red)">
+          <h5 style="color:var(--red)">Bajo + Bajo → Excluir de campaña activa</h5>
+          <p>Reduce CPA global, evita fatiga y protege el NPS. Redirigir a contacto inbound o activación orgánica.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="foot-left">Confidencial · Uso Interno · Interbank</div>
+    <div class="foot-right">Motor de Decisión PP · Mayo 2026 · Slide 12</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════
+     S12 · JERARQUÍA DE CANAL
+════════════════════════════ -->
+<div class="slide" id="s12">
+  <div class="stripe"></div>
+  <div class="sh">
+    <div class="sh-meta">
+      <div class="sh-section">04 · Canal Recomendado</div>
+      <div class="sh-breadcrumb"><span>Solución</span> / Canal</div>
+    </div>
+    <h2>Se selecciona el canal con <em>mayor score</em>, respetando la jerarquía HTML &lt; SMS &lt; TLV</h2>
+    <div class="insight"><strong>Principio de eficiencia:</strong> ante scores equivalentes, se prefiere el canal de menor costo marginal — maximizando el ROI de campaña sin sacrificar tasa de contacto.</div>
+    <div class="sh-divider"></div>
+  </div>
+  <div class="body">
+    <div class="canal-wrap">
+      <div>
+        <div class="sec-lbl">Jerarquía de costos por canal</div>
+        <div class="jer-list">
+          <div class="jer-item"><span class="ji-icon">📧</span><div class="ji-info"><h5>Email HTML</h5><p>Costo marginal mínimo · Alta escalabilidad · Requiere opt-in email</p></div><span class="cost-tag ct-low">Costo: Bajo</span></div>
+          <div class="jer-item"><span class="ji-icon">🔔</span><div class="ji-info"><h5>Push Notification</h5><p>Gratuito con app activa · Requiere permisos de notificación</p></div><span class="cost-tag ct-low">Costo: Bajo</span></div>
+          <div class="jer-item"><span class="ji-icon">📲</span><div class="ji-info"><h5>In-App Banner</h5><p>Altamente personalizable · Solo clientes con app activa</p></div><span class="cost-tag ct-low">Costo: Bajo</span></div>
+          <div class="jer-item"><span class="ji-icon">💬</span><div class="ji-info"><h5>SMS</h5><p>Alta tasa de apertura · Costo variable por envío · Mensaje corto</p></div><span class="cost-tag ct-mid">Costo: Medio</span></div>
+          <div class="jer-item"><span class="ji-icon">📞</span><div class="ji-info"><h5>Televentas (TLV)</h5><p>Mayor costo operativo · Mayor conversión en productos complejos</p></div><span class="cost-tag ct-high">Costo: Alto</span></div>
+        </div>
+        <div style="margin-top:8px;padding:9px 12px;border-radius:7px;background:var(--surf-1);border:1px solid var(--border-0);font-size:10.5px;color:var(--text-2)">
+          <strong style="color:var(--text-1)">Restricciones aplicadas:</strong> opt-in vigente · frecuencia máxima por cliente · cooldown post-rechazo · consentimiento activo
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="score-card">
+          <div class="score-lbl">Ejemplo de decisión — cliente tipo</div>
+          <div style="display:flex;flex-direction:column;gap:9px">
+            <div class="sbar-row">
+              <span class="sbar-name" style="color:var(--purple)">📧 HTML</span>
+              <div class="sbar-track"><div class="sbar-fill" style="width:78%;background:var(--purple)"></div></div>
+              <span class="sbar-val">0.78</span>
+              <span class="sbar-win">✓ Elegido</span>
+            </div>
+            <div class="sbar-row">
+              <span class="sbar-name" style="color:var(--amber)">📞 TLV</span>
+              <div class="sbar-track"><div class="sbar-fill" style="width:62%;background:var(--amber)"></div></div>
+              <span class="sbar-val">0.62</span>
+            </div>
+            <div class="sbar-row">
+              <span class="sbar-name" style="color:var(--teal)">💬 SMS</span>
+              <div class="sbar-track"><div class="sbar-fill" style="width:55%;background:var(--teal)"></div></div>
+              <span class="sbar-val">0.55</span>
+            </div>
+            <div class="sbar-row">
+              <span class="sbar-name" style="color:var(--green)">🔔 Push</span>
+              <div class="sbar-track"><div class="sbar-fill" style="width:41%;background:var(--green)"></div></div>
+              <span class="sbar-val">0.41</span>
+            </div>
+          </div>
+          <p style="font-size:9.5px;color:var(--text-3)">HTML gana por score más alto. Ante empate, se aplica la jerarquía de menor costo operativo.</p>
+        </div>
+        <div class="key-box">
+          <div class="kb-label">Resultado</div>
+          <div>Este mecanismo <strong>reduce el costo medio por contacto</strong> al redirigir volumen de TLV a canales digitales cuando el score digital es igual o superior — sin sacrificar tasa de conversión.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="foot-left">Confidencial · Uso Interno · Interbank</div>
+    <div class="foot-right">Motor de Decisión PP · Mayo 2026 · Slide 13</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════
+     S13 · BENEFICIOS
+════════════════════════════ -->
+<div class="slide" id="s13">
+  <div class="stripe"></div>
+  <div class="sh">
+    <div class="sh-meta">
+      <div class="sh-section">04 · Impacto Esperado</div>
+      <div class="sh-breadcrumb"><span>Solución</span> / Beneficios</div>
+    </div>
+    <h2>El Motor de Decisión mejora simultáneamente <em>conversión, costo y experiencia</em> del cliente</h2>
+    <div class="sh-divider"></div>
+  </div>
+  <div class="body">
+    <div class="ben-grid">
+      <div class="ben-card">
+        <div class="ben-icon">📈</div>
+        <div class="ben-title" style="color:var(--blue)">Mayor conversión de campañas</div>
+        <p class="ben-body">Al impactar solo clientes con alta propensión, la tasa de conversión mejora canal por canal. El score limpio elimina el ruido del modelo actual.</p>
+        <div class="ben-metric bm-up">↑ Tasa de conversión PP</div>
+      </div>
+      <div class="ben-card">
+        <div class="ben-icon">💰</div>
+        <div class="ben-title" style="color:var(--amber)">Menor costo por colocación (CPA)</div>
+        <p class="ben-body">Excluir clientes de bajo score elimina contactos improductivos. Redirigir de TLV a digital reduce el costo marginal por campaña.</p>
+        <div class="ben-metric bm-dn">↓ CPA por campaña</div>
+      </div>
+      <div class="ben-card">
+        <div class="ben-icon">😊</div>
+        <div class="ben-title" style="color:var(--green)">Mejor experiencia del cliente</div>
+        <p class="ben-body">Un impacto en el canal correcto. Menos fatiga, menos opt-outs, mayor relevancia percibida. Protege el NPS del segmento masivos.</p>
+        <div class="ben-metric bm-up">↑ NPS · ↓ Opt-outs</div>
+      </div>
+      <div class="ben-card">
+        <div class="ben-icon">🔍</div>
+        <div class="ben-title" style="color:var(--teal)">Explicabilidad en comités</div>
+        <p class="ben-body">SHAP values por cliente identifican las top-5 variables determinantes. Scores auditables y defendibles ante dirección y riesgo.</p>
+        <div class="ben-metric bm-flat">100% scores explicados</div>
+      </div>
+      <div class="ben-card">
+        <div class="ben-icon">🧪</div>
+        <div class="ben-title" style="color:var(--purple)">Incrementalidad medida</div>
+        <p class="ben-body">A/B testing integrado desde el diseño del piloto. Colocación atribuible a campaña separada de la orgánica — ROI real.</p>
+        <div class="ben-metric bm-up">↑ Lift incremental medible</div>
+      </div>
+      <div class="ben-card">
+        <div class="ben-icon">🏦</div>
+        <div class="ben-title" style="color:var(--gold)">Calidad de cartera estable</div>
+        <p class="ben-body">El score de propensión incorpora variables de riesgo crediticio. Nuevas colocaciones sin deteriorar la mora de la cartera PP.</p>
+        <div class="ben-metric bm-flat">Mora 30+ sin deterioro</div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="foot-left">Confidencial · Uso Interno · Interbank</div>
+    <div class="foot-right">Motor de Decisión PP · Mayo 2026 · Slide 14</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════
+     S14 · HOJA DE RUTA (GANTT)
+════════════════════════════ -->
+<div class="slide" id="s14">
+  <div class="stripe"></div>
+  <div class="sh">
+    <div class="sh-meta">
+      <div class="sh-section">04 · Hoja de Ruta</div>
+      <div class="sh-breadcrumb"><span>Solución</span> / Roadmap</div>
+    </div>
+    <h2>Siete fases desde Q4 2025 para llevar el <em>Motor de Decisión</em> a producción</h2>
+    <div class="sh-divider"></div>
+  </div>
+  <div class="body">
+    <!-- Gantt header -->
+    <div style="display:grid;grid-template-columns:196px repeat(12,1fr);margin-bottom:4px;flex-shrink:0">
+      <div style="font-size:8px;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;padding-bottom:3px">Fase</div>
+      <div style="grid-column:2/5;font-size:8px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:.08em;text-align:center;padding-bottom:3px;border-bottom:1px solid var(--border-1)">Q4 2025</div>
+      <div style="grid-column:5/8;font-size:8px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:.08em;text-align:center;padding-bottom:3px;border-bottom:1px solid var(--border-1)">Q1 2026</div>
+      <div style="grid-column:8/11;font-size:8px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:.08em;text-align:center;padding-bottom:3px;border-bottom:1px solid var(--border-1)">Q2 2026</div>
+      <div style="grid-column:11/14;font-size:8px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:.08em;text-align:center;padding-bottom:3px;border-bottom:1px solid var(--border-1)">Q3 2026</div>
+    </div>
+    <div style="display:grid;grid-template-columns:196px repeat(12,1fr);margin-bottom:6px;flex-shrink:0">
+      <div></div>
+      <div style="font-size:7.5px;color:var(--text-3);text-align:center">Oct</div>
+      <div style="font-size:7.5px;color:var(--text-3);text-align:center">Nov</div>
+      <div style="font-size:7.5px;color:var(--text-3);text-align:center">Dic</div>
+      <div style="font-size:7.5px;color:var(--text-3);text-align:center">Ene</div>
+      <div style="font-size:7.5px;color:var(--text-3);text-align:center">Feb</div>
+      <div style="font-size:7.5px;color:var(--text-3);text-align:center">Mar</div>
+      <div style="font-size:7.5px;color:var(--text-3);text-align:center">Abr</div>
+      <div style="font-size:7.5px;color:var(--text-3);text-align:center">May</div>
+      <div style="font-size:7.5px;color:var(--text-3);text-align:center">Jun</div>
+      <div style="font-size:7.5px;color:var(--text-3);text-align:center">Jul</div>
+      <div style="font-size:7.5px;color:var(--text-3);text-align:center">Ago</div>
+      <div style="font-size:7.5px;color:var(--text-3);text-align:center">Sep</div>
+    </div>
+    <div class="gantt-wrap">
+
+      <div class="gantt-row">
+        <div class="gantt-label"><h5>1 · Exploración de datos</h5><p>Inventario · gaps · remediación</p></div>
+        <div style="grid-column:2/4;background:rgba(0,87,229,.08);display:flex;align-items:center;justify-content:center"><div style="height:8px;width:calc(100% - 8px);border-radius:4px;background:var(--blue)"></div></div>
+        <div style="grid-column:4/14"></div>
+      </div>
+
+      <div class="gantt-row">
+        <div class="gantt-label"><h5>2 · Modelo Capa 1 — Propensión</h5><p>Score PP + SHAP + validación</p></div>
+        <div style="grid-column:2/2;background:transparent"></div>
+        <div style="grid-column:3/6;background:rgba(0,87,229,.07);display:flex;align-items:center;justify-content:center"><div style="height:8px;width:calc(100% - 8px);border-radius:4px;background:var(--blue)"></div></div>
+        <div style="grid-column:6/14"></div>
+      </div>
+
+      <div class="gantt-row">
+        <div class="gantt-label"><h5>3 · Modelo Capa 2 — Canal primario</h5><p>TLV vs. Digital · backtesting</p></div>
+        <div style="grid-column:2/5"></div>
+        <div style="grid-column:5/8;background:rgba(196,118,0,.08);display:flex;align-items:center;justify-content:center"><div style="height:8px;width:calc(100% - 8px);border-radius:4px;background:var(--amber)"></div></div>
+        <div style="grid-column:8/14"></div>
+      </div>
+
+      <div class="gantt-row">
+        <div class="gantt-label"><h5>4 · Modelo Capa 3 — Sub-canal</h5><p>HTML · SMS · Push · In-App · Pauta</p></div>
+        <div style="grid-column:2/7"></div>
+        <div style="grid-column:7/10;background:rgba(109,40,217,.07);display:flex;align-items:center;justify-content:center"><div style="height:8px;width:calc(100% - 8px);border-radius:4px;background:var(--purple)"></div></div>
+        <div style="grid-column:10/14"></div>
+      </div>
+
+      <div class="gantt-row">
+        <div class="gantt-label"><h5>5 · Integración CRM + Orquestador</h5><p>Pipeline scoring near-real-time</p></div>
+        <div style="grid-column:2/8"></div>
+        <div style="grid-column:8/11;background:rgba(0,122,138,.07);display:flex;align-items:center;justify-content:center"><div style="height:8px;width:calc(100% - 8px);border-radius:4px;background:var(--teal)"></div></div>
+        <div style="grid-column:11/14"></div>
+      </div>
+
+      <div class="gantt-row">
+        <div class="gantt-label"><h5>6 · Piloto A/B controlado</h5><p>Grupo tto. vs. control · informe lift</p></div>
+        <div style="grid-column:2/10"></div>
+        <div style="grid-column:10/13;background:rgba(0,135,90,.07);display:flex;align-items:center;justify-content:center"><div style="height:8px;width:calc(100% - 8px);border-radius:4px;background:var(--green)"></div></div>
+        <div style="grid-column:13/14"></div>
+      </div>
+
+      <div class="gantt-row">
+        <div class="gantt-label"><h5>7 · Monitoreo y gobierno</h5><p>Dashboard · drift · reentrenamiento</p></div>
+        <div style="grid-column:2/11"></div>
+        <div style="grid-column:11/14;background:rgba(109,40,217,.06);display:flex;align-items:center;justify-content:center"><div style="height:8px;width:calc(100% - 8px);border-radius:4px;background:var(--purple);opacity:.7"></div></div>
+      </div>
+
+    </div>
+    <div style="display:flex;gap:16px;margin-top:8px;flex-shrink:0">
+      <span style="font-size:9px;color:var(--text-3);display:flex;align-items:center;gap:5px"><span style="width:16px;height:4px;background:var(--blue);border-radius:2px;display:inline-block"></span>Datos &amp; Modelos</span>
+      <span style="font-size:9px;color:var(--text-3);display:flex;align-items:center;gap:5px"><span style="width:16px;height:4px;background:var(--teal);border-radius:2px;display:inline-block"></span>Ingeniería</span>
+      <span style="font-size:9px;color:var(--text-3);display:flex;align-items:center;gap:5px"><span style="width:16px;height:4px;background:var(--green);border-radius:2px;display:inline-block"></span>Piloto</span>
+      <span style="font-size:9px;color:var(--text-3);display:flex;align-items:center;gap:5px"><span style="width:16px;height:4px;background:var(--purple);border-radius:2px;display:inline-block"></span>Gobierno</span>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="foot-left">Confidencial · Uso Interno · Interbank</div>
+    <div class="foot-right">Motor de Decisión PP · Mayo 2026 · Slide 15</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════
+     S15 · CLOSING
+════════════════════════════ -->
+<div class="slide" id="s15">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="stripe"></div>
+  <div class="close-wrap" style="margin:auto">
+    <p style="font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--teal)">Conclusión ejecutiva</p>
+    <h2>Una decisión por modelo.<br><em>Máxima precisión,</em><br>mínimo desperdicio.</h2>
+    <p class="sub">El Motor de Decisión transforma las campañas de PP: de reglas genéricas a inteligencia individualizada, canal por canal — con cada decisión explicable, medible y actualizable.</p>
+    <div class="pillars">
+      <div class="pillar">🎯 Propensión pura</div>
+      <div class="pillar">📡 Canal por cliente</div>
+      <div class="pillar">🔍 Explicable (SHAP)</div>
+      <div class="pillar">🧪 A/B desde el piloto</div>
+    </div>
+    <div class="stamp">INTERBANK · FRENTE MODELOS · MAYO 2026</div>
+  </div>
+  <div class="foot" style="position:absolute;bottom:0;left:0;right:0">
+    <div class="foot-left">Confidencial · Uso Interno · Interbank</div>
+    <div class="foot-right">Motor de Decisión PP · Mayo 2026 · Slide 16</div>
+  </div>
+</div>
+
+</div><!-- /deck -->
+
+<!-- NAVIGATION -->
+<div class="nav-bar">
+  <button class="nav-btn" onclick="move(-1)" title="Anterior">‹</button>
+  <div class="nav-dots" id="dots"></div>
+  <span id="counter"></span>
+  <button class="nav-btn" onclick="move(1)" title="Siguiente">›</button>
+</div>
+
+<script>
+const slides   = document.querySelectorAll('.slide');
+const dotsWrap = document.getElementById('dots');
+const counterEl= document.getElementById('counter');
+const progBar  = document.getElementById('progressBar');
+let cur = 0;
+const N = slides.length;
+
+// Build dots
+for(let i=0;i<N;i++){
+  const d=document.createElement('div');
+  d.className='dot';
+  d.onclick=()=>show(i);
+  dotsWrap.appendChild(d);
+}
+
+function show(n){
+  slides[cur].classList.remove('active');
+  slides[cur].style.display='none';
+  dotsWrap.children[cur].classList.remove('active');
+  cur=(n+N)%N;
+  slides[cur].style.display='flex';
+  slides[cur].offsetHeight;
+  slides[cur].classList.add('active');
+  dotsWrap.children[cur].classList.add('active');
+  counterEl.textContent=(cur+1)+' / '+N;
+  progBar.style.width=((cur+1)/N*100)+'%';
+  // Animate score bars (slide 12)
+  if(cur===12){
+    document.querySelectorAll('.sbar-fill').forEach(b=>{
+      const w=b.style.width;
+      b.style.width='0';
+      setTimeout(()=>{b.style.width=w},50);
+    });
+  }
+}
+function move(d){show(cur+d)}
+
+// Keyboard
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key==='ArrowDown') move(1);
+  else if(e.key==='ArrowLeft'||e.key==='ArrowUp') move(-1);
+  else if(e.key==='Escape') show(0);
+});
+
+// Touch swipe
+let tx=0;
+document.addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});
+document.addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-tx;
+  if(Math.abs(dx)>50) move(dx<0?1:-1);
+},{passive:true});
+
+// Init
+slides[0].style.display='flex';
+slides[0].offsetHeight;
+slides[0].classList.add('active');
+dotsWrap.children[0].classList.add('active');
+counterEl.textContent='1 / '+N;
+progBar.style.width=(1/N*100)+'%';
+</script>
+</body>
+</html>
